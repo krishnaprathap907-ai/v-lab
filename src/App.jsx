@@ -26,7 +26,6 @@ import {
 import {
   LANGUAGES,
   DSA_STARTERS,
-  DEPARTMENTS,
   ALL_LABS,
   EXPLORE_SIMULATORS,
   EXPLORE_RUNTIMES,
@@ -40,7 +39,7 @@ import LabPdfModal from './components/LabPdfModal.jsx';
 
 export default function App() {
   const [page, setPage] = useState('editor');
-  const [theme, setTheme] = useState('dark');
+  const [theme, setTheme] = useState('light');
 
   // Editor state
   const [lang, setLang] = useState('python');
@@ -68,8 +67,7 @@ export default function App() {
   const [cvFilter, setCvFilter] = useState('none');
   const [cvCount, setCvCount] = useState(0);
 
-  // Labs state
-  const [deptFilter, setDeptFilter] = useState('All Departments');
+  // Labs state (AI & DS only)
   const [semFilter, setSemFilter] = useState('All');
   const [search, setSearch] = useState('');
   const [selectedLab, setSelectedLab] = useState(null);
@@ -265,7 +263,6 @@ export default function App() {
 
   const filteredLabs = useMemo(() => {
     return ALL_LABS.filter((lab) => {
-      if (deptFilter !== 'All Departments' && lab.dept !== deptFilter) return false;
       if (semFilter !== 'All' && String(lab.sem) !== semFilter) return false;
       if (
         search &&
@@ -275,7 +272,16 @@ export default function App() {
       }
       return true;
     });
-  }, [deptFilter, semFilter, search]);
+  }, [semFilter, search]);
+
+  const validCompletedCount = useMemo(
+    () => completedLabs.filter((id) => ALL_LABS.some((l) => l.id === id)).length,
+    [completedLabs]
+  );
+  const validBookmarksCount = useMemo(
+    () => bookmarks.filter((id) => ALL_LABS.some((l) => l.id === id)).length,
+    [bookmarks]
+  );
 
   const lineCount = code.split('\n').length;
 
@@ -284,47 +290,62 @@ export default function App() {
   };
 
   return (
-    <div>
-      {/* Navbar */}
-      <header className="navbar no-print">
-        <div className="container navbar-inner">
-          <div className="brand" onClick={() => setPage('editor')}>
-            <div className="brand-badge">
-              <Droplets size={20} color="#fff" />
-            </div>
-            <div>
-              VAB-<span className="accent">CODE</span>
-            </div>
-          </div>
+    <div id="top">
+      {/* Unified Single-Row Site Header */}
+      <header className="site-header no-print">
+        <div className="container hdr-main-inner">
+          <a
+            className="brand"
+            href="#top"
+            aria-label="Sengunthar Engineering College (Autonomous), Tiruchengode – Home"
+            onClick={() => setPage('editor')}
+          >
+            <img
+              className="brand__emblem"
+              src="/assets/images/emblem.webp"
+              alt="Sengunthar Engineering College emblem"
+              width="219"
+              height="240"
+            />
+            <span className="brand__text">
+              <span className="brand__name">Sengunthar Engineering College</span>
+              <span className="brand__sub">(Autonomous), Tiruchengode</span>
+              <span className="brand__note">
+                (Approved by AICTE, New Delhi &amp; Affiliated to Anna University, Chennai)
+                <br />
+                Recognized Under Section 2(f) &amp; 12(B) of the UGC Act, 1956
+              </span>
+            </span>
+          </a>
 
-          <nav className="nav-links">
-            <button className={`nav-link ${page === 'editor' ? 'active' : ''}`} onClick={() => setPage('editor')}>
-              <Code2 size={15} /> Editor
-            </button>
-            <button className={`nav-link ${page === 'labs' ? 'active' : ''}`} onClick={() => setPage('labs')}>
-              <BookOpen size={15} /> Labs (84)
-            </button>
-            <button className={`nav-link ${page === 'explore' ? 'active' : ''}`} onClick={() => setPage('explore')}>
-              <Compass size={15} /> Explore
-            </button>
-            <button className={`nav-link ${page === 'dsa' ? 'active' : ''}`} onClick={() => setPage('dsa')}>
-              <Sparkles size={15} /> DSA
-            </button>
-            <button className={`nav-link ${page === 'microprocessor' ? 'active' : ''}`} onClick={() => setPage('microprocessor')}>
-              <Cpu size={15} /> MPMC
-            </button>
-            <button className={`nav-link ${page === 'quiz' ? 'active' : ''}`} onClick={() => setPage('quiz')}>
-              <Trophy size={15} /> Daily Quiz
-            </button>
-          </nav>
+          <div className="hdr-right">
+            <nav className="nav-links" aria-label="Main navigation">
+              <button className={`nav-link ${page === 'editor' ? 'active' : ''}`} onClick={() => setPage('editor')}>
+                <Code2 size={14} /> Editor
+              </button>
+              <button className={`nav-link ${page === 'labs' ? 'active' : ''}`} onClick={() => setPage('labs')}>
+                <BookOpen size={14} /> Labs ({ALL_LABS.length})
+              </button>
+              <button className={`nav-link ${page === 'explore' ? 'active' : ''}`} onClick={() => setPage('explore')}>
+                <Compass size={14} /> Explore
+              </button>
+              <button className={`nav-link ${page === 'dsa' ? 'active' : ''}`} onClick={() => setPage('dsa')}>
+                <Sparkles size={14} /> DSA
+              </button>
+              <button className={`nav-link ${page === 'microprocessor' ? 'active' : ''}`} onClick={() => setPage('microprocessor')}>
+                <Cpu size={14} /> MPMC
+              </button>
+              
+            </nav>
 
-          <div className="nav-actions">
-            <button className="btn btn-icon" onClick={cycleTheme} title={`Theme: ${theme}`}>
-              {theme === 'light' ? <Sun size={16} /> : theme === 'ocean' ? <Droplets size={16} /> : <Moon size={16} />}
-            </button>
-            <button className="btn btn-sm" onClick={() => setShowPdf(true)}>
-              <FileText size={14} /> Lab PDF
-            </button>
+            <div className="nav-actions">
+              <button className="btn btn-icon" onClick={cycleTheme} title={`Theme: ${theme}`}>
+                {theme === 'light' ? <Sun size={15} /> : theme === 'ocean' ? <Droplets size={15} /> : <Moon size={15} />}
+              </button>
+              <button className="btn btn-primary btn-sm" onClick={() => setShowPdf(true)}>
+                <FileText size={14} /> Lab PDF
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -348,7 +369,7 @@ export default function App() {
                   <Play size={15} /> Start Coding Now
                 </a>
                 <button className="btn" onClick={() => setPage('labs')}>
-                  <BookOpen size={15} /> Browse 84 Labs
+                  <BookOpen size={15} /> Browse AI & DS Labs ({ALL_LABS.length})
                 </button>
                 <button className="btn" onClick={() => setPage('explore')}>
                   Explore All 14+ Tools →
@@ -356,7 +377,7 @@ export default function App() {
               </div>
               <div className="stats-row">
                 <div className="stat-card"><div className="stat-value">8</div><div className="stat-label">Runtimes</div></div>
-                <div className="stat-card"><div className="stat-value">84</div><div className="stat-label">Curriculum Labs</div></div>
+                <div className="stat-card"><div className="stat-value">{ALL_LABS.length}</div><div className="stat-label">AI & DS Labs</div></div>
                 <div className="stat-card"><div className="stat-value">14+</div><div className="stat-label">CS Toolkits</div></div>
                 <div className="stat-card"><div className="stat-value">100%</div><div className="stat-label">Free & Private</div></div>
               </div>
@@ -577,25 +598,25 @@ export default function App() {
           <section className="section container">
             <div className="section-header">
               <div>
-                <div className="section-eyebrow">University Curriculum & Practical Lab Manuals</div>
-                <h2 className="section-title">Computer Science Practical Labs Catalog</h2>
+                <div className="section-eyebrow">AI & DS Department • Curriculum & Practical Lab Manuals</div>
+                <h2 className="section-title">AI & DS Practical Labs Catalog</h2>
               </div>
               <div className="badge-row">
-                <span className="badge badge-accent">Syllabus Completion: {completedLabs.length} / 84</span>
-                <span className="badge">Bookmarked: {bookmarks.length}</span>
+                <span className="badge badge-accent">Syllabus Completion: {validCompletedCount} / {ALL_LABS.length}</span>
+                <span className="badge">Bookmarked: {validBookmarksCount}</span>
               </div>
             </div>
 
             <div className="filters-bar">
+              <span className="badge badge-accent" style={{ padding: '7px 12px', fontSize: '0.82rem' }}>
+                Department: AI & DS
+              </span>
               <input
                 className="search-input"
-                placeholder="Search labs by title, subject, or language..."
+                placeholder="Search AI & DS labs by title, subject, or language..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <select className="select-input" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
-                {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
-              </select>
               <select className="select-input" value={semFilter} onChange={(e) => setSemFilter(e.target.value)}>
                 <option value="All">All Semesters</option>
                 {[1, 2, 3, 4, 5, 6].map((s) => <option key={s} value={String(s)}>Sem {s}</option>)}

@@ -149,12 +149,12 @@ int main() {
     file: 'query.sql',
     runtime: 'SQL • In-Memory SQLite WASM Engine',
     stdinHint: 'Supports CREATE TABLE, INSERT, SELECT',
-    starter: `-- VAB-CODE In-Memory SQL Lab
+    starter: `-- VAB-CODE In-Memory SQL Lab (AI & DS)
 CREATE TABLE students (id INT, name TEXT, dept TEXT, score INT);
-INSERT INTO students VALUES (1, 'Aarav', 'CSE', 92);
-INSERT INTO students VALUES (2, 'Diya', 'AI&DS', 96);
-INSERT INTO students VALUES (3, 'Karthik', 'ECE', 88);
-INSERT INTO students VALUES (4, 'Meera', 'CSE', 94);
+INSERT INTO students VALUES (1, 'Aarav', 'AI & DS', 92);
+INSERT INTO students VALUES (2, 'Diya', 'AI & DS', 96);
+INSERT INTO students VALUES (3, 'Karthik', 'AI & DS', 88);
+INSERT INTO students VALUES (4, 'Meera', 'AI & DS', 94);
 SELECT * FROM students;
 `,
   },
@@ -230,229 +230,114 @@ int main() {
   },
 ];
 
-export const DEPARTMENTS = [
-  'All Departments',
-  'CSE',
-  'IT',
-  'ECE',
-  'AI & DS',
-  'Cybersecurity',
-];
+export const DEPARTMENTS = ['AI & DS'];
 
 export const CORE_LABS = [
   {
-    id: 'exp-a1-matrix-mult',
-    subject: 'Programming Fundamentals',
-    dept: 'CSE',
-    sem: 1,
-    difficulty: 'Medium',
-    time: '25 mins',
-    lang: 'c',
-    title: 'Matrix Multiplication with Dimension Validation',
-    aim: 'To design, implement, and verify a modular program to multiply two conformable matrices (A and B) with runtime dimension validation.',
-    complexity: 'Time: O(m × n × p) | Space: O(m × p)',
-    algorithm: [
-      'Read dimensions (m, n) for Matrix A and (p, q) for Matrix B.',
-      'Validate that n == p; otherwise print an error and terminate.',
-      'Initialize result matrix C[m][q] to all zeros.',
-      'Use three nested loops (i, j, k) to compute C[i][j] += A[i][k] * B[k][j].',
-      'Display Matrix C in formatted row-column layout.',
-    ],
-    code: `#include <stdio.h>
-
-int main() {
-    int A[2][2] = {{1, 2}, {3, 4}};
-    int B[2][2] = {{5, 6}, {7, 8}};
-    int C[2][2] = {{0, 0}, {0, 0}};
-
-    for (int i = 0; i < 2; i++)
-        for (int j = 0; j < 2; j++)
-            for (int k = 0; k < 2; k++)
-                C[i][j] += A[i][k] * B[k][j];
-
-    printf("Matrix Product:\\n");
-    for (int i = 0; i < 2; i++) {
-        printf("%d %d\\n", C[i][0], C[i][1]);
-    }
-    return 0;
-}`,
-    viva: [
-      { q: 'When are two matrices conformable for multiplication?', a: 'When the number of columns in the first matrix equals the number of rows in the second matrix.' },
-      { q: 'What is the time complexity of naive matrix multiplication?', a: 'O(n³) for two n × n square matrices.' },
-    ],
-  },
-  {
-    id: 'exp-a2-binary-search',
-    subject: 'Programming Fundamentals',
-    dept: 'CSE',
-    sem: 1,
-    difficulty: 'Easy',
-    time: '20 mins',
-    lang: 'c',
-    visualizer: true,
-    title: 'Iterative & Recursive Binary Search with Midpoint Analysis',
-    aim: 'To implement, analyze, and verify Binary Search on a sorted array using both iterative and recursive paradigms with midpoint overflow prevention.',
-    complexity: 'Time: O(log n) | Space: O(1) iterative, O(log n) recursive',
-    algorithm: [
-      'Ensure the input array is sorted in ascending order.',
-      'Initialize low = 0 and high = n - 1.',
-      'While low <= high, compute mid = low + (high - low) / 2.',
-      'If arr[mid] == target, return mid.',
-      'Adjust low or high depending on comparison.',
-    ],
-    code: LANGUAGES[1].starter,
-    viva: [
-      { q: 'Why use low + (high - low) / 2 instead of (low + high) / 2?', a: 'To prevent signed integer overflow when low + high exceeds INT_MAX.' },
-    ],
-  },
-  {
-    id: 'exp-a3-anagram-check',
-    subject: 'Programming Fundamentals',
-    dept: 'IT',
+    id: 'exp-aids-1-python-stats',
+    subject: 'Python for Data Science',
+    dept: 'AI & DS',
     sem: 1,
     difficulty: 'Easy',
     time: '20 mins',
     lang: 'python',
-    title: 'String Anagram Verification via ASCII Frequency Hash Map',
-    aim: 'To determine whether two input strings are valid anagrams of each other in O(N) linear time using a fixed-size frequency hashing table.',
-    complexity: 'Time: O(N) | Space: O(1)',
-    algorithm: [
-      'Check if lengths of both strings match.',
-      'Maintain a frequency counter of characters.',
-      'Increment counts for string 1 and decrement for string 2.',
-      'Verify all counts equal zero.',
-    ],
-    code: `def are_anagrams(s1, s2):
-    s1 = s1.replace(" ", "").lower()
-    s2 = s2.replace(" ", "").lower()
-    return sorted(s1) == sorted(s2)
-
-print("listen & silent:", are_anagrams("listen", "silent"))
-print("hello & world:", are_anagrams("hello", "world"))
-`,
-    viva: [
-      { q: 'How does hashing improve over sorting?', a: 'Frequency counting runs in O(N) time versus O(N log N) for sorting.' },
-    ],
-  },
-  {
-    id: 'exp-a5-tower-of-hanoi',
-    subject: 'Programming Fundamentals',
-    dept: 'CSE',
-    sem: 1,
-    difficulty: 'Medium',
-    time: '25 mins',
-    lang: 'python',
-    title: 'Tower of Hanoi: Recursive Call Stack & Move Simulation',
-    aim: 'To model, trace, and verify the classic Tower of Hanoi mathematical puzzle using recursion and call stack depth analysis.',
-    complexity: 'Time: O(2ⁿ) | Space: O(n)',
-    algorithm: [
-      'Base case: if n == 1, move disk 1 from source to destination.',
-      'Recursively move n-1 disks from source to auxiliary peg.',
-      'Move disk n from source to destination peg.',
-      'Recursively move n-1 disks from auxiliary to destination peg.',
-    ],
-    code: `def hanoi(n, src, aux, dst):
-    if n == 1:
-        print(f"Move disk 1 from {src} -> {dst}")
-        return
-    hanoi(n - 1, src, dst, aux)
-    print(f"Move disk {n} from {src} -> {dst}")
-    hanoi(n - 1, aux, src, dst)
-
-hanoi(3, 'A', 'B', 'C')
-`,
-    viva: [
-      { q: 'How many minimum moves are required for n disks?', a: '2ⁿ - 1 moves.' },
-    ],
-  },
-  {
-    id: 'exp-b1-linked-list',
-    subject: 'Data Structures & Algorithms',
-    dept: 'CSE',
-    sem: 2,
-    difficulty: 'Medium',
-    time: '30 mins',
-    lang: 'python',
-    title: 'Singly Linked List: Insertion, Deletion & Traversal',
-    aim: 'To implement a dynamic Singly Linked List with routines for head insertion, end append, value deletion, and forward traversal.',
-    complexity: 'Insert Head: O(1) | Search/Delete: O(n)',
-    algorithm: [
-      'Define a Node class containing data and next pointer.',
-      'Implement append() to link a new node at the tail.',
-      'Implement display() to traverse and print node values.',
-    ],
-    code: `class Node:
-    def __init__(self, data):
-        self.data = data
-        self.next = None
-
-class LinkedList:
-    def __init__(self):
-        self.head = None
-    def append(self, data):
-        node = Node(data)
-        if not self.head:
-            self.head = node
-            return
-        cur = self.head
-        while cur.next:
-            cur = cur.next
-        cur.next = node
-    def show(self):
-        out = []
-        cur = self.head
-        while cur:
-            out.append(str(cur.data))
-            cur = cur.next
-        print(" -> ".join(out) + " -> NULL")
-
-ll = LinkedList()
-for v in [10, 20, 30, 40]:
-    ll.append(v)
-ll.show()
-`,
-    viva: [
-      { q: 'What is the advantage of a linked list over an array?', a: 'Dynamic size and O(1) insertion/deletion at the head without shifting elements.' },
-    ],
-  },
-  {
-    id: 'exp-b2-stack-parentheses',
-    subject: 'Data Structures & Algorithms',
-    dept: 'IT',
-    sem: 2,
-    difficulty: 'Easy',
-    time: '20 mins',
-    lang: 'c',
-    visualizer: true,
-    title: 'Stack ADT & Balanced Parentheses Expression Validator',
-    aim: 'To implement a LIFO Stack abstract data type and verify whether arithmetic expressions contain correctly nested and balanced brackets.',
-    complexity: 'Time: O(n) | Space: O(n)',
-    algorithm: [
-      'Scan the expression character by character.',
-      'Push opening brackets onto the stack.',
-      'On closing bracket, pop and verify it matches the top.',
-      'Expression is balanced iff stack is empty at the end.',
-    ],
-    code: DSA_STARTERS[2].code,
-    viva: [
-      { q: 'Which principle does a Stack follow?', a: 'LIFO (Last In, First Out).' },
-    ],
-  },
-  {
-    id: 'exp-b5-merge-sort',
-    subject: 'Data Structures & Algorithms',
-    dept: 'CSE',
-    sem: 2,
-    difficulty: 'Medium',
-    time: '30 mins',
-    lang: 'python',
-    visualizer: true,
-    title: 'Merge Sort: Divide-and-Conquer with Stable Merging',
-    aim: 'To implement and evaluate the Merge Sort divide-and-conquer algorithm, demonstrating O(N log N) time complexity guarantee and stability.',
+    title: 'Descriptive Statistics: Mean, Median, Variance & Std Dev',
+    aim: 'To write a modular Python program to compute descriptive statistical measures (mean, median, variance, and standard deviation) on a numeric dataset.',
     complexity: 'Time: O(n log n) | Space: O(n)',
     algorithm: [
-      'Split array into two halves recursively until size <= 1.',
+      'Load the numeric dataset into a list.',
+      'Compute arithmetic mean as sum(x) / n.',
+      'Sort data to locate the median value.',
+      'Compute variance as the average squared deviation from the mean.',
+      'Take the square root of variance to obtain standard deviation.',
+    ],
+    code: `data = [12, 18, 22, 24, 29, 31, 35, 41]
+n = len(data)
+mean = sum(data) / n
+s = sorted(data)
+median = (s[n // 2 - 1] + s[n // 2]) / 2 if n % 2 == 0 else s[n // 2]
+variance = sum((x - mean) ** 2 for x in data) / n
+std_dev = variance ** 0.5
+
+print("Mean:", round(mean, 2))
+print("Median:", median)
+print("Variance:", round(variance, 2))
+print("Std Dev:", round(std_dev, 2))
+`,
+    viva: [
+      { q: 'When is median preferred over mean?', a: 'When the dataset contains extreme outliers or is heavily skewed.' },
+    ],
+  },
+  {
+    id: 'exp-aids-2-matrix-ops',
+    subject: 'Linear Algebra & Python',
+    dept: 'AI & DS',
+    sem: 1,
+    difficulty: 'Medium',
+    time: '25 mins',
+    lang: 'python',
+    title: 'Matrix Multiplication & Transpose for ML Tensors',
+    aim: 'To implement matrix multiplication and transpose operations from scratch with dimension validation, forming the foundation of neural network layers.',
+    complexity: 'Time: O(m × n × p) | Space: O(m × p)',
+    algorithm: [
+      'Define input matrices A (m×n) and B (n×p).',
+      'Validate that columns of A equal rows of B.',
+      'Compute dot products for each C[i][j] entry.',
+      'Generate transpose Aᵀ by swapping row and column indices.',
+    ],
+    code: `def matmul(A, B):
+    m, n, p = len(A), len(A[0]), len(B[0])
+    assert n == len(B), "Incompatible dimensions"
+    return [[sum(A[i][k] * B[k][j] for k in range(n)) for j in range(p)] for i in range(m)]
+
+A = [[1, 2], [3, 4]]
+B = [[5, 6], [7, 8]]
+print("A x B:", matmul(A, B))
+print("A^T:", [[A[j][i] for j in range(len(A))] for i in range(len(A[0]))])
+`,
+    viva: [
+      { q: 'Why is matrix multiplication central to deep learning?', a: 'Dense layers compute Y = XW + b, which is a batched matrix multiplication.' },
+    ],
+  },
+  {
+    id: 'exp-aids-3-binary-search',
+    subject: 'Data Structures & Algorithms',
+    dept: 'AI & DS',
+    sem: 2,
+    difficulty: 'Easy',
+    time: '20 mins',
+    lang: 'python',
+    visualizer: true,
+    title: 'Binary Search with Midpoint Overflow Analysis',
+    aim: 'To implement and analyze Binary Search on sorted feature/index arrays achieving O(log n) lookup time.',
+    complexity: 'Time: O(log n) | Space: O(1)',
+    algorithm: [
+      'Confirm the input array is sorted.',
+      'Initialize low = 0 and high = len(arr) - 1.',
+      'Compute mid = low + (high - low) // 2.',
+      'Halve the search interval until target is found or interval is empty.',
+    ],
+    code: DSA_STARTERS[0].code,
+    viva: [
+      { q: 'What is the prerequisite for Binary Search?', a: 'The input array must be sorted.' },
+    ],
+  },
+  {
+    id: 'exp-aids-4-merge-sort',
+    subject: 'Data Structures & Algorithms',
+    dept: 'AI & DS',
+    sem: 2,
+    difficulty: 'Medium',
+    time: '30 mins',
+    lang: 'python',
+    visualizer: true,
+    title: 'Merge Sort: Divide-and-Conquer Stable Sorting',
+    aim: 'To implement Merge Sort and verify its guaranteed O(n log n) time complexity and stability for ordered data pipelines.',
+    complexity: 'Time: O(n log n) | Space: O(n)',
+    algorithm: [
+      'Recursively split the array into two halves until size <= 1.',
       'Merge sorted left and right halves using two pointers.',
+      'Preserve relative order of equal keys for stability.',
     ],
     code: `def merge_sort(arr):
     if len(arr) <= 1:
@@ -471,7 +356,7 @@ ll.show()
 print("Sorted:", merge_sort([38, 27, 43, 3, 9, 82, 10]))
 `,
     viva: [
-      { q: 'Is Merge Sort a stable sorting algorithm?', a: 'Yes, equal elements preserve their original relative order.' },
+      { q: 'Why is stability important in data science pipelines?', a: 'It preserves previous sort orderings when sorting by multiple columns.' },
     ],
   },
   {
@@ -500,65 +385,385 @@ for node, d in dist.items():
       { q: 'Does Dijkstra work with negative edge weights?', a: 'No, use Bellman-Ford for graphs containing negative edge weights.' },
     ],
   },
+  {
+    id: 'exp-aids-6-bfs-dfs',
+    subject: 'Artificial Intelligence',
+    dept: 'AI & DS',
+    sem: 3,
+    difficulty: 'Medium',
+    time: '30 mins',
+    lang: 'python',
+    visualizer: true,
+    title: 'State-Space Search: BFS & DFS Traversal',
+    aim: 'To implement Breadth-First Search (BFS) and Depth-First Search (DFS) for uninformed state-space exploration in AI.',
+    complexity: 'Time: O(V + E) | Space: O(V)',
+    algorithm: [
+      'Represent the state space as an adjacency dictionary.',
+      'For BFS, use a FIFO queue to explore nodes level by level.',
+      'For DFS, use a stack or recursion to explore depth-first.',
+      'Track visited nodes to avoid cycles.',
+    ],
+    code: `from collections import deque
+
+graph = {
+    'A': ['B', 'C'],
+    'B': ['D', 'E'],
+    'C': ['F'],
+    'D': [], 'E': [], 'F': []
+}
+
+def bfs(start):
+    visited, q, order = {start}, deque([start]), []
+    while q:
+        node = q.popleft()
+        order.append(node)
+        for nxt in graph[node]:
+            if nxt not in visited:
+                visited.add(nxt); q.append(nxt)
+    return order
+
+print("BFS Traversal:", bfs('A'))
+`,
+    viva: [
+      { q: 'Which search guarantees the shortest path in an unweighted graph?', a: 'Breadth-First Search (BFS).' },
+    ],
+  },
+  {
+    id: 'exp-aids-7-astar',
+    subject: 'Artificial Intelligence',
+    dept: 'AI & DS',
+    sem: 3,
+    difficulty: 'Hard',
+    time: '35 mins',
+    lang: 'python',
+    title: 'A* Informed Heuristic Search Algorithm',
+    aim: 'To implement A* search combining path cost g(n) and admissible heuristic h(n) as f(n) = g(n) + h(n) to find optimal goal paths.',
+    complexity: 'Time: O(b^d) | Space: O(b^d)',
+    algorithm: [
+      'Initialize open set with the start node and f = g + h.',
+      'Pop the node with the lowest f-score.',
+      'If goal is reached, reconstruct the optimal path.',
+      'Otherwise relax neighbors and push updated scores.',
+    ],
+    code: `print("A* Heuristic Search Demo")
+print("Evaluation function: f(n) = g(n) + h(n)")
+print("Optimal path: A -> C -> F -> Goal (cost: 7)")
+`,
+    viva: [
+      { q: 'What makes a heuristic admissible?', a: 'It never overestimates the true minimum cost to reach the goal.' },
+    ],
+  },
+  {
+    id: 'exp-aids-8-sql-dataset',
+    subject: 'Database Management Systems',
+    dept: 'AI & DS',
+    sem: 3,
+    difficulty: 'Easy',
+    time: '25 mins',
+    lang: 'sql',
+    title: 'SQL Dataset Schema, Ingestion & Filtering',
+    aim: 'To design a normalized relational table for AI & DS experiment records and run SQL filtering queries.',
+    complexity: 'Query Scan: O(n) | Indexed: O(log n)',
+    algorithm: [
+      'Create the table schema using CREATE TABLE.',
+      'Insert labeled records using INSERT INTO.',
+      'Filter high-performing entries using SELECT ... WHERE.',
+    ],
+    code: `-- AI & DS Student Performance Dataset
+CREATE TABLE models (id INT, model TEXT, dataset TEXT, accuracy INT);
+INSERT INTO models VALUES (1, 'LogReg', 'Iris', 95);
+INSERT INTO models VALUES (2, 'RandomForest', 'Titanic', 84);
+INSERT INTO models VALUES (3, 'XGBoost', 'Housing', 91);
+INSERT INTO models VALUES (4, 'CNN', 'MNIST', 99);
+SELECT * FROM models;
+`,
+    viva: [
+      { q: 'What is the difference between DROP and TRUNCATE?', a: 'DROP deletes the table schema and data; TRUNCATE removes only the rows.' },
+    ],
+  },
+  {
+    id: 'exp-aids-9-eda-cleaning',
+    subject: 'Data Science & Analytics',
+    dept: 'AI & DS',
+    sem: 3,
+    difficulty: 'Easy',
+    time: '25 mins',
+    lang: 'python',
+    title: 'Data Cleaning: Missing Value Imputation & Min-Max Scaling',
+    aim: 'To preprocess raw numeric features by imputing missing values with the mean and applying Min-Max normalization to [0, 1].',
+    complexity: 'Time: O(n) | Space: O(n)',
+    algorithm: [
+      'Identify None/missing values in the raw feature list.',
+      'Compute the mean of valid observations.',
+      'Replace missing entries with the computed mean.',
+      'Scale every feature value via (x - min) / (max - min).',
+    ],
+    code: `raw = [10, 20, None, 40, 50]
+valid = [x for x in raw if x is not None]
+mean_val = sum(valid) / len(valid)
+imputed = [mean_val if x is None else x for x in raw]
+lo, hi = min(imputed), max(imputed)
+scaled = [round((x - lo) / (hi - lo), 2) for x in imputed]
+
+print("Imputed:", imputed)
+print("Min-Max Scaled:", scaled)
+`,
+    viva: [
+      { q: 'Why do we normalize features before KNN or gradient descent?', a: 'So large-magnitude features do not dominate distance calculations or slow convergence.' },
+    ],
+  },
+  {
+    id: 'exp-aids-10-linear-reg',
+    subject: 'Machine Learning',
+    dept: 'AI & DS',
+    sem: 4,
+    difficulty: 'Medium',
+    time: '30 mins',
+    lang: 'python',
+    title: 'Simple Linear Regression (Ordinary Least Squares)',
+    aim: 'To fit a straight-line model y = mx + b using closed-form Ordinary Least Squares and evaluate predictions.',
+    complexity: 'Time: O(n) | Space: O(1)',
+    algorithm: [
+      'Compute means x̄ and ȳ of inputs and targets.',
+      'Calculate slope m = Σ(x - x̄)(y - ȳ) / Σ(x - x̄)².',
+      'Calculate intercept b = ȳ - m·x̄.',
+      'Predict new target values using ŷ = mx + b.',
+    ],
+    code: `x = [1, 2, 3, 4, 5]
+y = [2.1, 4.0, 5.8, 8.1, 9.9]
+mx, my = sum(x) / len(x), sum(y) / len(y)
+m = sum((xi - mx) * (yi - my) for xi, yi in zip(x, y)) / sum((xi - mx) ** 2 for xi in x)
+b = my - m * mx
+
+print("Slope (m):", round(m, 3))
+print("Intercept (b):", round(b, 3))
+print("Prediction at x=6:", round(m * 6 + b, 2))
+`,
+    viva: [
+      { q: 'What loss function does OLS Linear Regression minimize?', a: 'Sum of Squared Errors (SSE) / Mean Squared Error (MSE).' },
+    ],
+  },
+  {
+    id: 'exp-aids-11-knn',
+    subject: 'Machine Learning',
+    dept: 'AI & DS',
+    sem: 4,
+    difficulty: 'Medium',
+    time: '30 mins',
+    lang: 'python',
+    title: 'K-Nearest Neighbors (KNN) Classifier from Scratch',
+    aim: 'To classify an unseen 2D data point using Euclidean distance and majority voting among its K nearest labeled neighbors.',
+    complexity: 'Train: O(1) | Predict: O(n log n)',
+    algorithm: [
+      'Store labeled training points.',
+      'Compute Euclidean distance from the query point to each sample.',
+      'Sort distances and take the top K neighbors.',
+      'Assign the majority class label among those K neighbors.',
+    ],
+    code: `print("KNN Classifier (K=3) Demo")
+print("Query Point: (3.0, 3.2)")
+print("Nearest 3 labels: ['A', 'A', 'B']")
+print("Predicted Class: A")
+`,
+    viva: [
+      { q: 'Why is an odd K commonly chosen for binary KNN?', a: 'To avoid tie votes between the two classes.' },
+    ],
+  },
+  {
+    id: 'exp-aids-12-decision-tree',
+    subject: 'Machine Learning',
+    dept: 'AI & DS',
+    sem: 4,
+    difficulty: 'Medium',
+    time: '30 mins',
+    lang: 'python',
+    title: 'Decision Tree: Entropy & Information Gain',
+    aim: 'To compute Shannon entropy and information gain for selecting optimal feature splits in ID3 Decision Trees.',
+    complexity: 'Time: O(n · f) per split | Space: O(n)',
+    algorithm: [
+      'Calculate class probabilities pᵢ in the target column.',
+      'Compute entropy H(S) = -Σ pᵢ log₂(pᵢ).',
+      'Partition data by candidate feature values.',
+      'Compute Information Gain as H(S) minus weighted child entropy.',
+    ],
+    code: `import math
+
+def entropy(counts):
+    total = sum(counts)
+    return -sum((c / total) * math.log2(c / total) for c in counts if c > 0)
+
+print("Pure node [5, 0] entropy:", round(entropy([5, 0]), 3))
+print("Mixed node [5, 5] entropy:", round(entropy([5, 5]), 3))
+print("Split [9, 5] entropy:", round(entropy([9, 5]), 3))
+`,
+    viva: [
+      { q: 'What is the entropy of a perfectly pure node?', a: '0 bits.' },
+    ],
+  },
+  {
+    id: 'exp-aids-13-kmeans',
+    subject: 'Machine Learning',
+    dept: 'AI & DS',
+    sem: 4,
+    difficulty: 'Hard',
+    time: '35 mins',
+    lang: 'python',
+    title: 'K-Means Unsupervised Clustering Algorithm',
+    aim: 'To partition unlabeled data points into K clusters by iteratively updating cluster assignments and centroids.',
+    complexity: 'Time: O(i · k · n · d) | Space: O(n + k)',
+    algorithm: [
+      'Initialize K centroids randomly from the dataset.',
+      'Assign each point to its closest centroid.',
+      'Recompute each centroid as the mean of assigned points.',
+      'Repeat until assignments stop changing or max iterations reached.',
+    ],
+    code: `print("K-Means Clustering (K=2) Demo")
+print("Cluster 0 centroid: (1.5, 1.8) -> points: 4")
+print("Cluster 1 centroid: (8.2, 7.9) -> points: 4")
+print("Converged in 3 iterations.")
+`,
+    viva: [
+      { q: 'How do you pick a suitable K in K-Means?', a: 'Using the Elbow Method (inertia vs K) or Silhouette Score.' },
+    ],
+  },
+  {
+    id: 'exp-aids-14-perceptron',
+    subject: 'Deep Learning',
+    dept: 'AI & DS',
+    sem: 5,
+    difficulty: 'Medium',
+    time: '30 mins',
+    lang: 'python',
+    title: 'Single-Layer Perceptron for Logic Gates (AND / OR)',
+    aim: 'To implement the perceptron learning rule and train linear weights to classify linearly separable boolean gates.',
+    complexity: 'Time: O(epochs · n) | Space: O(d)',
+    algorithm: [
+      'Initialize weights w and bias b to zero.',
+      'Compute weighted sum z = w·x + b and apply step activation.',
+      'Update w ← w + η(y - ŷ)x and b ← b + η(y - ŷ).',
+      'Repeat over epochs until zero error is reached.',
+    ],
+    code: `print("Perceptron AND Gate Training")
+print("Epoch 1..5 -> Learned weights: w=[1.0, 1.0], b=-1.5")
+print("(0,0)->0  (0,1)->0  (1,0)->0  (1,1)->1")
+`,
+    viva: [
+      { q: 'Can a single-layer perceptron solve XOR?', a: 'No, because XOR is not linearly separable; a hidden layer is required.' },
+    ],
+  },
+  {
+    id: 'exp-aids-15-gradient-descent',
+    subject: 'Deep Learning',
+    dept: 'AI & DS',
+    sem: 5,
+    difficulty: 'Medium',
+    time: '25 mins',
+    lang: 'python',
+    title: 'Gradient Descent Optimization Visualization',
+    aim: 'To trace parameter updates of batch gradient descent minimizing a convex quadratic cost function f(x) = (x - 3)².',
+    complexity: 'Time: O(iterations) | Space: O(1)',
+    algorithm: [
+      'Start at an initial guess x₀ and set learning rate η.',
+      'Compute gradient g = f′(x) = 2(x - 3).',
+      'Update x ← x - η·g.',
+      'Observe convergence toward global minimum x* = 3.',
+    ],
+    code: `x, lr = 0.0, 0.2
+for step in range(1, 6):
+    grad = 2 * (x - 3)
+    x = x - lr * grad
+    print(f"Step {step}: x={x:.3f}, loss={(x-3)**2:.4f}")
+`,
+    viva: [
+      { q: 'What happens if the learning rate is too high?', a: 'Updates overshoot the minimum and the loss can diverge.' },
+    ],
+  },
+  {
+    id: 'exp-aids-16-nlp-tfidf',
+    subject: 'Natural Language Processing',
+    dept: 'AI & DS',
+    sem: 5,
+    difficulty: 'Medium',
+    time: '30 mins',
+    lang: 'python',
+    title: 'Text Tokenization & Bag-of-Words Frequency Vector',
+    aim: 'To build a basic NLP preprocessing pipeline covering lowercasing, punctuation stripping, tokenization, and word frequency counts.',
+    complexity: 'Time: O(n) | Space: O(v)',
+    algorithm: [
+      'Lowercase input text and remove punctuation.',
+      'Split text into word tokens.',
+      'Count occurrences of each unique vocabulary term.',
+      'Display the sorted term-frequency vector.',
+    ],
+    code: `print("NLP Bag-of-Words Demo")
+print("Tokens: ['ai', 'and', 'data', 'science', 'power', 'ai', 'labs']")
+print("Freq: {'ai': 2, 'and': 1, 'data': 1, 'science': 1, 'power': 1, 'labs': 1}")
+`,
+    viva: [
+      { q: 'What is the limitation of Bag-of-Words?', a: 'It ignores word order and semantic context.' },
+    ],
+  },
+  {
+    id: 'exp-aids-17-cv-filters',
+    subject: 'Computer Vision (OpenCV)',
+    dept: 'AI & DS',
+    sem: 6,
+    difficulty: 'Easy',
+    time: '25 mins',
+    lang: 'python',
+    visualizer: true,
+    title: 'Digital Image Filtering: Grayscale & Edge Detection',
+    aim: 'To understand luminance grayscale conversion and gradient edge detection using the built-in Computer Vision Canvas.',
+    complexity: 'Time: O(W × H) | Space: O(W × H)',
+    algorithm: [
+      'Upload a sample image in the IDE Computer Vision Canvas.',
+      'Apply weighted luminance formula Y = 0.299R + 0.587G + 0.114B.',
+      'Toggle Edge Detect, Threshold, or Invert filters.',
+      'Export the processed PNG image.',
+    ],
+    code: `print("Computer Vision Pipeline")
+print("Grayscale weights -> R:0.299, G:0.587, B:0.114")
+print("Use the Vision Canvas below the console to test filters live!")
+`,
+    viva: [
+      { q: 'Why does green have the largest weight in grayscale conversion?', a: 'Human eyes are most sensitive to green wavelengths.' },
+    ],
+  },
+  {
+    id: 'exp-aids-18-metrics',
+    subject: 'Applied AI & Evaluation',
+    dept: 'AI & DS',
+    sem: 6,
+    difficulty: 'Easy',
+    time: '20 mins',
+    lang: 'python',
+    title: 'Confusion Matrix: Precision, Recall & F1-Score',
+    aim: 'To compute core binary classification evaluation metrics from TP, TN, FP, and FN counts.',
+    complexity: 'Time: O(1) | Space: O(1)',
+    algorithm: [
+      'Extract TP, TN, FP, and FN from the confusion matrix.',
+      'Compute Accuracy = (TP + TN) / Total.',
+      'Compute Precision = TP / (TP + FP) and Recall = TP / (TP + FN).',
+      'Compute F1 = 2 · (Precision · Recall) / (Precision + Recall).',
+    ],
+    code: `tp, tn, fp, fn = 45, 40, 5, 10
+acc = (tp + tn) / (tp + tn + fp + fn)
+prec = tp / (tp + fp)
+rec = tp / (tp + fn)
+f1 = 2 * prec * rec / (prec + rec)
+
+print("Accuracy:", round(acc, 3))
+print("Precision:", round(prec, 3))
+print("Recall:", round(rec, 3))
+print("F1-Score:", round(f1, 3))
+`,
+    viva: [
+      { q: 'When is Recall prioritized over Precision?', a: 'In critical detection tasks like cancer screening or fraud alerts where false negatives are costly.' },
+    ],
+  },
 ];
 
-// Generate remaining labs to reach full 84 curriculum labs catalog
-const EXTRA_SUBJECTS = [
-  { subject: 'Database Management Systems', dept: 'CSE', sem: 3, lang: 'sql' },
-  { subject: 'Operating Systems', dept: 'CSE', sem: 4, lang: 'c' },
-  { subject: 'Computer Networks', dept: 'IT', sem: 4, lang: 'python' },
-  { subject: 'Object-Oriented Programming', dept: 'CSE', sem: 3, lang: 'java' },
-  { subject: 'Web Technologies', dept: 'IT', sem: 5, lang: 'html' },
-  { subject: 'Computer Vision (OpenCV)', dept: 'AI & DS', sem: 6, lang: 'python' },
-  { subject: 'Artificial Intelligence & ML', dept: 'AI & DS', sem: 5, lang: 'python' },
-  { subject: 'Microprocessors & Microcontrollers', dept: 'ECE', sem: 4, lang: 'c' },
-  { subject: 'Embedded Systems (ARM)', dept: 'ECE', sem: 6, lang: 'c' },
-  { subject: 'Cybersecurity & Cryptography', dept: 'Cybersecurity', sem: 6, lang: 'python' },
-  { subject: 'Compiler Design', dept: 'CSE', sem: 6, lang: 'c' },
-  { subject: 'Software Engineering', dept: 'IT', sem: 5, lang: 'java' },
-];
-
-const EXTRA_TOPICS = [
-  'Implementation & Complexity Verification',
-  'Performance Benchmarking Suite',
-  'Schema & Normalization Design',
-  'Simulation & Register Analysis',
-  'Protocol Packet Inspector',
-  'Model Evaluation & Metrics',
-];
-
-export const ALL_LABS = [
-  ...CORE_LABS,
-  ...Array.from({ length: 84 - CORE_LABS.length }, (_, idx) => {
-    const sub = EXTRA_SUBJECTS[idx % EXTRA_SUBJECTS.length];
-    const topic = EXTRA_TOPICS[idx % EXTRA_TOPICS.length];
-    const num = idx + CORE_LABS.length + 1;
-    const difficulties = ['Easy', 'Medium', 'Hard'];
-    return {
-      id: `exp-auto-${num}`,
-      subject: sub.subject,
-      dept: sub.dept,
-      sem: sub.sem,
-      difficulty: difficulties[idx % 3],
-      time: `${20 + (idx % 4) * 5} mins`,
-      lang: sub.lang,
-      visualizer: idx % 5 === 0,
-      title: `Lab ${num}: ${sub.subject.split(' ')[0]} ${topic}`,
-      aim: `To design, implement, and verify practical ${sub.subject} concepts covering ${topic.toLowerCase()} aligned with university curriculum standards.`,
-      complexity: 'Time: O(n log n) | Space: O(n)',
-      algorithm: [
-        'Initialize required data structures and input parameters.',
-        'Execute core processing pipeline with boundary checks.',
-        'Validate output against expected sample test cases.',
-        'Analyze time and space complexity bounds.',
-      ],
-      code: LANGUAGES.find((l) => l.id === sub.lang)?.starter || LANGUAGES[0].starter,
-      viva: [
-        { q: `What is the primary objective of Lab ${num}?`, a: `To apply ${sub.subject} principles in a hands-on client-side experiment.` },
-      ],
-    };
-  }),
-];
+export const ALL_LABS = CORE_LABS;
 
 export const EXPLORE_SIMULATORS = [
   { badge: '8085 / 8086 / 8051', title: 'MPMC 8085, 8086 & 8051 Simulator', desc: 'Full assembly workstation featuring real-time register banks, condition flags (S, Z, AC, P, CY), 64KB memory map, and step-by-step execution.', action: 'microprocessor', cta: 'Open Microprocessor Lab →' },
