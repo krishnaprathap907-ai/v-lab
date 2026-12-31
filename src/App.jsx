@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Play,
   BookOpen,
@@ -168,6 +168,7 @@ const MIN_IDE_LINES = [
 const QUIZ_KEYS = {
   pre: 'aids_lab_pretest',
   post: 'aids_lab_posttest',
+  final: 'aids_lab_final_assessment_v2',
 };
 
 function normalizeStored(value) {
@@ -184,6 +185,47 @@ function normalizeStored(value) {
     score: Number.isFinite(parsed.score) ? parsed.score : 0,
     done: parsed.done === true,
   };
+}
+
+function shuffleItems(items) {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
+function getQuestionsForVisit(questions, storeKey) {
+  const count = Math.min(5, questions.length);
+  let previousIds = [];
+  try {
+    previousIds = JSON.parse(sessionStorage.getItem(`${storeKey}_last_set`) || '[]');
+  } catch {
+    previousIds = [];
+  }
+
+  const unusedQuestions = questions.filter((question) => !previousIds.includes(question.q));
+  const pool = unusedQuestions.length >= count ? unusedQuestions : questions;
+  const selected = shuffleItems(pool).slice(0, count);
+  try {
+    sessionStorage.setItem(`${storeKey}_last_set`, JSON.stringify(selected.map((question) => question.q)));
+  } catch {
+    // Keep the selected set for this visit if session storage is unavailable.
+  }
+
+  return selected.map((question) => {
+    if (!question.opts?.length) return question;
+    const options = shuffleItems(question.opts.map((option, index) => ({
+      option,
+      correct: index === question.ans,
+    })));
+    return {
+      ...question,
+      opts: options.map(({ option }) => option),
+      ans: options.findIndex(({ correct }) => correct),
+    };
+  });
 }
 
 function LabQuiz({ lab }) {
@@ -208,9 +250,12 @@ function LabQuiz({ lab }) {
   );
 }
 
-function LabQuizSet({ title, questions, storeKey, accent }) {
+function LabQuizSet({ title, questions, storeKey, accent, randomizeOnVisit = false, persistAttempt = true }) {
   const quizKey = storeKey;
+  const [activeQuestions, setActiveQuestions] = useState(randomizeOnVisit ? [] : questions);
+  const visitInitialized = useRef(false);
   const [attempt, setAttempt] = useState(() => {
+    if (!persistAttempt) return normalizeStored(null);
     try {
       return normalizeStored(localStorage.getItem(quizKey));
     } catch {
@@ -219,13 +264,33 @@ function LabQuizSet({ title, questions, storeKey, accent }) {
   });
 
   useEffect(() => {
+    if (randomizeOnVisit && !visitInitialized.current) {
+      visitInitialized.current = true;
+      setActiveQuestions(getQuestionsForVisit(questions, quizKey));
+      setAttempt(normalizeStored(null));
+    }
+  }, [questions, quizKey, randomizeOnVisit]);
+
+  useEffect(() => {
     try {
+      if (!persistAttempt) {
+        localStorage.removeItem(quizKey);
+        return;
+      }
       localStorage.removeItem(quizKey);
       localStorage.setItem(quizKey, JSON.stringify(attempt));
     } catch {}
-  }, [attempt, quizKey]);
+  }, [attempt, quizKey, persistAttempt]);
 
-  if (!questions?.length) {
+  if (randomizeOnVisit && !activeQuestions.length) {
+    return (
+      <div className="card" style={{ padding: '14px 16px', color: 'var(--text-muted)' }}>
+        Preparing a new question set…
+      </div>
+    );
+  }
+
+  if (!activeQuestions?.length) {
     return (
       <div className="card" style={{ padding: '14px 16px', color: 'var(--text-muted)' }}>
         <strong>{title}:</strong> No questions provided for this experiment yet.
@@ -233,8 +298,8 @@ function LabQuizSet({ title, questions, storeKey, accent }) {
     );
   }
 
-  const total = questions.length;
-  const current = questions[attempt.index] || questions[0];
+  const total = activeQuestions.length;
+  const current = activeQuestions[attempt.index] || activeQuestions[0];
   const answered = attempt.answers[attempt.index];
   const finished = attempt.done;
 
@@ -248,21 +313,21 @@ function LabQuizSet({ title, questions, storeKey, accent }) {
         answers,
         score: prev.score + (idx === current.ans ? 1 : 0),
       };
+    });
+  };
 
-      const submitFill = (value) => {
-        if (answered !== undefined || attempt.done) return;
-        const normalized = String(value || '').trim();
-        if (!normalized) return;
-        setAttempt((prev) => {
-          const answers = [...prev.answers];
-          answers[prev.index] = normalized;
-          const correct = normalized.toLowerCase() === String(current.answer || '').trim().toLowerCase();
-          return {
-            ...prev,
-            answers,
-            score: prev.score + (correct ? 1 : 0),
-          };
-        });
+  const submitFill = (value) => {
+    if (answered !== undefined || attempt.done) return;
+    const normalized = String(value || '').trim();
+    if (!normalized) return;
+    setAttempt((prev) => {
+      const answers = [...prev.answers];
+      answers[prev.index] = normalized;
+      const correct = normalized.toLowerCase() === String(current.answer || '').trim().toLowerCase();
+      return {
+        ...prev,
+        answers,
+        score: prev.score + (correct ? 1 : 0),
       };
     });
   };
@@ -306,6 +371,7 @@ function LabQuizSet({ title, questions, storeKey, accent }) {
       <h4 style={{ margin: '0 0 12px' }}>{current.q}</h4>
       {current.type === 'fill' ? (
         <FillBlankQuestion
+          key={`${quizKey}-${attempt.index}`}
           question={current}
           answered={answered}
           onSubmit={submitFill}
@@ -324,7 +390,14 @@ function LabQuizSet({ title, questions, storeKey, accent }) {
               <button
                 key={opt}
                 className="btn"
-                style={{ justifyContent: 'flex-start', borderColor: border, padding: '10px 12px', textAlign: 'left' }}
+                style={{
+                  justifyContent: 'flex-start',
+                  borderColor: border,
+                  padding: '10px 12px',
+                  textAlign: 'left',
+                  whiteSpace: 'normal',
+                  overflowWrap: 'anywhere',
+                }}
                 disabled={answered !== undefined}
                 onClick={() => choose(idx)}
               >
@@ -373,7 +446,7 @@ function FillBlankQuestion({ question, answered, onSubmit }) {
             if (e.key === 'Enter') onSubmit(value);
           }}
           disabled={answered !== undefined}
-          placeholder="Type the missing program text"
+          placeholder="Enter the missing value exactly as it appears in the program"
           aria-label="Missing program text"
         />
         <button
@@ -381,7 +454,7 @@ function FillBlankQuestion({ question, answered, onSubmit }) {
           onClick={() => onSubmit(value)}
           disabled={answered !== undefined || !value.trim()}
         >
-          Submit
+          Check Answer
         </button>
       </div>
       {answered !== undefined && (
@@ -1200,7 +1273,7 @@ export default function App() {
                     <div className="section-eyebrow">
                       {selectedLab.subject} • Ex. {selectedLab.expNo} • Sem {selectedLab.sem}
                     </div>
-                    <h2 style={{ fontSize: '1.25rem' }}>{selectedLab.title}</h2>
+                    <h2 style={{ fontSize: 'clamp(1rem, 5vw, 1.25rem)' }}>{selectedLab.title}</h2>
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                     <a
@@ -1227,6 +1300,7 @@ export default function App() {
                       ['pretest', 'Pretest'],
                       ['code', 'Program'],
                       ['posttest', 'Posttest'],
+                      ['final-assessment', 'Final Assessment'],
                     ].map(([id, label]) => (
                       <button
                         key={id}
@@ -1277,16 +1351,6 @@ export default function App() {
                         </li>
                       ))}
                     </ol>
-
-                    <h4 style={{ marginBottom: 6 }}>Expected Output</h4>
-                    <pre
-                      className="code-block"
-                      style={{ marginBottom: 14, whiteSpace: 'pre-wrap' }}
-                      onCopy={(e) => e.preventDefault()}
-                      onContextMenu={(e) => e.preventDefault()}
-                    >
-                      {selectedLab.expectedOutput || 'No expected output provided in the lab manual.'}
-                    </pre>
 
                     {selectedLab.manualImages?.length > 0 && (
                       <>
@@ -1425,6 +1489,8 @@ export default function App() {
                     questions={selectedLab.pretest || []}
                     storeKey={`${QUIZ_KEYS.pre}_${selectedLab.id}`}
                     accent="var(--accent)"
+                    randomizeOnVisit
+                    persistAttempt={false}
                   />
                 )}
 
@@ -1434,6 +1500,17 @@ export default function App() {
                     questions={selectedLab.posttest || []}
                     storeKey={`${QUIZ_KEYS.post}_${selectedLab.id}`}
                     accent="#1f6b56"
+                    randomizeOnVisit
+                    persistAttempt={false}
+                  />
+                )}
+
+                {labTab === 'final-assessment' && (
+                  <LabQuizSet
+                    title="Final Assessment"
+                    questions={selectedLab.finalAssessment || []}
+                    storeKey={`${QUIZ_KEYS.final}_${selectedLab.id}`}
+                    accent="var(--navy)"
                   />
                 )}
 

@@ -2660,15 +2660,32 @@ const briefAim = (value, fallback) => {
     .replace(/^To\s+implement\s+the\s+/i, 'To implement ');
 };
 
+const cleanProgramText = (value) => {
+  const result = [];
+  for (const rawLine of String(value || '').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) {
+      if (result.length) result.push('');
+      continue;
+    }
+    if (/^6123\b/i.test(line)) continue;
+    if (/^(?:OUTCOME\s+(?:ACHIEVED|ASSESSED)|VIVA\s+QUESTIONS?|EVALUATION\s+METRICS)\b/i.test(line)) break;
+    if (/SENGUNTHAR ENGINEERING COLLEGE|Mr\.|Ms\./i.test(line) && !/[{};=()[\]<>]/.test(line)) continue;
+    if (/^\d{1,3}\s*$/.test(line)) continue;
+    result.push(rawLine);
+  }
+  return result.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+};
+
 const buildProcedure = (lab) => {
   const language = String(lab.lang || '').toUpperCase();
   return [
-    'Read the aim carefully and identify the inputs, operations, conditions, and expected output.',
+    'Read the aim carefully and identify the inputs, operations, and conditions.',
     `Open the Program section and copy or open the complete ${language} program in the IDE.`,
     'Review the declarations and statements, then create or select the input values required for the experiment.',
     'Execute the program using the Run action and observe each result shown in the output area.',
     'Use additional valid and boundary test values to verify that the logic handles normal and exceptional cases.',
-    'Compare the observed output with the expected result described in the aim and record any corrections made.',
+    'Record the observations for each test case and note any corrections made.',
     'Record the final program, test inputs, observed output, and conclusion in the lab record.',
   ];
 };
@@ -2690,86 +2707,206 @@ const buildAlgorithm = (lab, pdfData = {}) => {
 };
 
 const buildQuiz = (lab, pdfData, phase) => {
-  const aim = briefAim(pdfData.aim || lab.aim, lab.title);
+  const aim = shortText(pdfData.aim || lab.aim, lab.title);
   const title = shortText(lab.title, 'this experiment');
-  const algorithm = (pdfData.algorithm || lab.algorithm || []).filter(Boolean);
-  const firstStep = algorithm[0] || 'Read the problem statement and identify the required inputs and outputs.';
-  const lang = String(lab.lang || '').toUpperCase();
-  const common = phase === 'pretest'
-    ? [
+  if (phase === 'pretest') {
+    return [
         {
-          q: 'What is the primary objective of this experiment?',
-          opts: [aim, 'To format a report only', 'To stop all program execution', 'To change the operating system'],
+          q: `Before coding ${title}, what should you identify first?`,
+          opts: ['Required inputs, outputs, and constraints', 'Only the screen colors', 'The final report font', 'An unrelated sample value'],
           ans: 0,
-          exp: `The experiment is intended to ${aim.charAt(0).toLowerCase()}${aim.slice(1)}`,
+          exp: 'Inputs, outputs, and constraints clarify what the solution must do.',
         },
         {
-          q: 'Which item should be identified before writing the program?',
-          opts: ['Inputs, outputs, and required conditions', 'Only the final answer', 'The report cover page', 'A random value'],
+          q: 'What is the main purpose of writing an algorithm before implementation?',
+          opts: ['Describe the solution steps in a clear order', 'Replace the need to understand the problem', 'Choose random output values', 'Record only the programming language'],
           ans: 0,
-          exp: 'Inputs, outputs, and conditions define the program logic.',
+          exp: 'An algorithm provides an ordered plan that can be translated into code.',
         },
         {
-          q: 'What is the first logical action in the experiment algorithm?',
-          opts: [firstStep, 'Delete the source file', 'Ignore the input values', 'Print an unrelated result'],
+          q: 'In a program for this experiment, what is a variable typically used for?',
+          opts: ['Store a value needed during the computation', 'Compile the source code by itself', 'Replace every algorithm step', 'Guarantee that input is always valid'],
           ans: 0,
-          exp: `The algorithm begins with: ${firstStep}`,
-        },
-      ]
-    : [
-        {
-          q: 'Which result confirms that the experiment has been implemented correctly?',
-          opts: ['Observed output matches the expected output for valid test cases', 'The source file has comments only', 'The program produces no output', 'The editor is closed'],
-          ans: 0,
-          exp: 'Correct implementation is verified by comparing observed output with the expected result.',
+          exp: 'Variables hold inputs or intermediate results used by the program.',
         },
         {
-          q: 'Why should the program be tested with boundary or edge values?',
-          opts: ['To check behavior outside ordinary input values', 'To remove all input handling', 'To make the program run slower', 'To avoid checking the result'],
+          q: 'Why might an algorithm use a condition or repetition?',
+          opts: ['To make a decision or repeat work when required', 'To make every input produce the same result', 'To avoid executing the core operation', 'To rename the experiment'],
           ans: 0,
-          exp: 'Edge cases expose logic mistakes that ordinary test values may not reveal.',
+          exp: 'Conditions and loops express decisions and repeated operations.',
         },
         {
-          q: 'What should be recorded in the lab observation?',
-          opts: ['Program, input values, observed output, and corrections', 'Only the experiment number', 'Only the computer name', 'No implementation details'],
+          q: 'What does a useful test case provide?',
+          opts: ['An input and a result or behavior to check', 'Only a source-code filename', 'A replacement for the program', 'A guarantee that no bugs exist'],
           ans: 0,
-          exp: 'A complete lab record includes the program and evidence of execution.',
+          exp: 'A test case lets you check how the program behaves for a chosen input.',
         },
-      ];
+        {
+          q: `How should the requirements for ${title} guide your choice of data types?`,
+          opts: ['Choose types that represent the required inputs and results', 'Use the same type for every value regardless of its meaning', 'Choose types based only on variable names', 'Avoid declaring types where the language requires them'],
+          ans: 0,
+          exp: 'Data types should represent the values the experiment needs to process.',
+        },
+        {
+          q: 'Why should a program initialize values before using them?',
+          opts: ['So each value has a known starting state', 'To make every variable equal to the final result', 'To avoid executing the program statements', 'To replace the need for input'],
+          ans: 0,
+          exp: 'Initialization prevents calculations from depending on an undefined or unintended starting value.',
+        },
+        {
+          q: `If ${title} accepts user input, what should the program establish before processing it?`,
+          opts: ['The expected input format and valid range', 'The output text color only', 'A result unrelated to the entered value', 'That every possible input is valid'],
+          ans: 0,
+          exp: 'Knowing the expected format and range allows input to be interpreted correctly.',
+        },
+        {
+          q: 'When is it useful to place part of a solution in a function?',
+          opts: ['When a named operation can be reused or separated clearly', 'When the operation should never execute', 'When input should be ignored', 'When replacing the algorithm with a comment'],
+          ans: 0,
+          exp: 'Functions organize reusable work and make a solution easier to follow.',
+        },
+        {
+          q: 'What is a sensible first step when a program reports a syntax error?',
+          opts: ['Read the reported location and inspect nearby code structure', 'Change unrelated values throughout the program', 'Ignore the diagnostic and submit the program', 'Remove the program input'],
+          ans: 0,
+          exp: 'The diagnostic location and nearby statements help identify a malformed expression or statement.',
+        },
+    ];
+  }
 
-  const finalQuestions = phase === 'pretest'
-    ? [
-        ...common,
+  return [
         {
-          q: `Which language is configured for ${title}?`,
-          opts: [lang || 'The selected lab language', 'A spreadsheet only', 'A drawing application', 'A database server with no program'],
+          q: `Which result best demonstrates that ${title} completed its stated task?`,
+          opts: [aim, 'The program opens without displaying or changing any result', 'A comment is added to the source file', 'The editor window is resized'],
           ans: 0,
-          exp: `The configured implementation language is ${lang || 'the selected lab language'}.`,
+          exp: `The result should show that the program carried out its aim: ${aim}`,
         },
         {
-          q: `What should be done after implementing ${title}?`,
-          opts: ['Execute it and verify the result', 'Erase every statement', 'Skip testing', 'Change the aim'],
+          q: `Which input is the best first choice for checking the main operation in ${title}?`,
+          opts: ['A valid input that exercises the operation described in the aim', 'A value unrelated to the experiment', 'An input chosen without checking its required format', 'No input, even when the program requires one'],
           ans: 0,
-          exp: 'Execution and verification establish whether the implementation satisfies the aim.',
-        },
-      ]
-    : [
-        ...common,
-        {
-          q: 'What is the purpose of tracing the algorithm step by step?',
-          opts: ['To verify control flow and locate errors', 'To remove required statements', 'To avoid reading the input', 'To change the aim'],
-          ans: 0,
-          exp: 'Tracing exposes incorrect decisions, loop behavior, and variable updates.',
+          exp: 'A valid, relevant input checks whether the experiment’s main operation works.',
         },
         {
-          q: 'What should be done when the program result differs from the expected output?',
-          opts: ['Identify the failed step, correct the logic, and rerun it', 'Ignore the difference', 'Submit the program without testing', 'Delete the output'],
+          q: `When reviewing the output for ${title}, what should you compare it against?`,
+          opts: ['The expected result for the chosen input and experiment aim', 'The source-code line count only', 'The computer’s screen resolution', 'An unrelated experiment result'],
           ans: 0,
-          exp: 'Testing is an iterative process: diagnose, correct, and verify again.',
+          exp: 'The expected behavior comes from the chosen input and the experiment’s aim.',
         },
-      ];
+        {
+          q: 'If two valid inputs produce different results, what is the most useful next step?',
+          opts: ['Relate each observed result to its input and the experiment’s operation', 'Assume one result is correct without checking', 'Delete the input values from the lab record', 'Change the experiment aim to fit the output'],
+          ans: 0,
+          exp: 'Connecting each result to its input helps explain the program’s behavior.',
+        },
+        {
+          q: `Which implementation detail is most important to explain when presenting ${title}?`,
+          opts: ['How the program’s operation produces the result required by the aim', 'The order in which unrelated files were opened', 'The editor theme used during coding', 'The number of comments in the program'],
+          ans: 0,
+          exp: 'Explaining the operation connects the program to the experiment outcome.',
+        },
+        {
+          q: `Which additional test would best check whether ${title} handles an important edge case?`,
+          opts: ['A valid boundary input relevant to the experiment', 'A duplicate of the usual input only', 'An unrelated value that violates all input rules', 'No input, even if the program requires one'],
+          ans: 0,
+          exp: 'A supported boundary value can expose behavior that a typical case does not.',
+        },
+        {
+          q: `If the output for ${title} is incorrect, what should you inspect first?`,
+          opts: ['The input values and the statements that transform them', 'The editor window size', 'The lab tab order', 'A different experiment’s output'],
+          ans: 0,
+          exp: 'Reviewing the input and related operations helps locate the source of an incorrect result.',
+        },
+        {
+          q: `How can you verify that ${title} works for more than one example?`,
+          opts: ['Run it with several suitable inputs and compare each result to its expected behavior', 'Run the same input repeatedly without checking output', 'Change the expected result to match every output', 'Remove the experiment’s main operation'],
+          ans: 0,
+          exp: 'Multiple suitable cases check that the result is not limited to one example.',
+        },
+        {
+          q: 'What is a useful lab record after correcting a failed test?',
+          opts: ['The test input, observed result, correction, and rerun result', 'Only the final source filename', 'Only the computer brand', 'No details about the failed test'],
+          ans: 0,
+          exp: 'Recording the failure and correction makes the verification process reproducible.',
+        },
+        {
+          q: `What evidence best supports a conclusion about ${title}?`,
+          opts: ['Observed results from relevant tests that match the expected behavior', 'The program’s file name by itself', 'A guess made before running the program', 'An output unrelated to the experiment'],
+          ans: 0,
+          exp: 'Relevant test results provide evidence that the program meets the experiment’s aim.',
+        },
+  ];
+};
 
-  return finalQuestions.slice(0, 5);
+const FINAL_ASSESSMENT_QUESTION_COUNT = 10;
+const PROGRAM_KEYWORDS = new Set([
+  'and', 'as', 'assert', 'async', 'await', 'break', 'case', 'class', 'continue',
+  'create', 'def', 'delete', 'desc', 'describe', 'distinct', 'do', 'drop', 'else',
+  'elif', 'end', 'except', 'exec', 'execute', 'false', 'fetch', 'for', 'from',
+  'function', 'if', 'import', 'in', 'insert', 'into', 'is', 'join', 'let', 'like',
+  'limit', 'loop', 'new', 'not', 'null', 'of', 'on', 'or', 'order', 'pass',
+  'print', 'raise', 'return', 'select', 'set', 'static', 'table', 'then', 'true',
+  'try', 'update', 'values', 'var', 'while', 'with',
+]);
+
+const buildFinalAssessment = (lab, program) => {
+  const tokenPattern = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|[A-Za-z_][A-Za-z0-9_]*/g;
+  const candidatesByLine = String(program || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !/^(#|\/\/|--|\/\*|\*)/.test(line))
+    .map((line) => {
+      const candidates = [];
+      let match;
+      while ((match = tokenPattern.exec(line)) !== null) {
+        const value = match[0];
+        const isIdentifier = /^[A-Za-z_]/.test(value);
+        if (isIdentifier && PROGRAM_KEYWORDS.has(value.toLowerCase())) continue;
+        const priority = /^\d/.test(value) ? 0 : /^['"`]/.test(value) ? 1 : 2;
+        candidates.push({ value, start: match.index, end: match.index + value.length, priority });
+      }
+      tokenPattern.lastIndex = 0;
+      return { line, candidates: candidates.sort((a, b) => a.priority - b.priority) };
+    })
+    .filter(({ candidates }) => candidates.length);
+
+  if (!candidatesByLine.length) {
+    const title = shortText(lab.title, 'this experiment');
+    const code = `// Program values for ${title} are not available in the manual.`;
+    const value = title.split(/\s+/)[0];
+    return Array.from({ length: FINAL_ASSESSMENT_QUESTION_COUNT }, () => ({
+      type: 'fill',
+      q: `Fill in the missing experiment value for ${title}.`,
+      code: code.replace(value, '_____'),
+      answer: value,
+      exp: `The experiment value is ${value}.`,
+    }));
+  }
+
+  const selected = [];
+  if (candidatesByLine.length >= FINAL_ASSESSMENT_QUESTION_COUNT) {
+    for (let index = 0; index < FINAL_ASSESSMENT_QUESTION_COUNT; index += 1) {
+      const lineIndex = Math.floor(index * candidatesByLine.length / FINAL_ASSESSMENT_QUESTION_COUNT);
+      selected.push({ ...candidatesByLine[lineIndex], candidate: candidatesByLine[lineIndex].candidates[0] });
+    }
+  } else {
+    for (let candidateIndex = 0; selected.length < FINAL_ASSESSMENT_QUESTION_COUNT; candidateIndex += 1) {
+      const lineIndex = candidateIndex % candidatesByLine.length;
+      const line = candidatesByLine[lineIndex];
+      const tokenIndex = Math.floor(candidateIndex / candidatesByLine.length);
+      const candidate = line.candidates[tokenIndex % line.candidates.length];
+      selected.push({ ...line, candidate });
+    }
+  }
+
+  const title = shortText(lab.title, 'this experiment');
+  return selected.map(({ line, candidate }) => ({
+    type: 'fill',
+    q: `Complete this ${title} program line by entering the missing value. Type the exact code value.`,
+    code: `${line.slice(0, candidate.start)}_____${line.slice(candidate.end)}`,
+    answer: candidate.value,
+    exp: `The missing program value is ${candidate.value}.`,
+  }));
 };
 
 export const ALL_LABS = [
@@ -2790,10 +2927,10 @@ export const ALL_LABS = [
   const deepLearningExp = lab.courseCode === '23ADE501'
     ? deepLearningManualContent[String(Number(lab.expNo))]
     : null;
-  const pdfData = deepLearningExp || pdfExperimentContent[lab.manualPdf] || {};
-  const aim = briefAim(pdfData.aim || lab.aim, lab.title);
+  const pdfData = pdfExperimentContent[lab.manualPdf] || deepLearningExp || {};
+  const aim = shortText(pdfData.aim || lab.aim, lab.title);
   const algorithm = (pdfData.algorithm || lab.algorithm || []).filter(Boolean);
-  const program = String(pdfData.program || lab.code || '// No program was provided.').trim();
+  const program = cleanProgramText(pdfData.program || lab.code || '// No program was provided.');
   return {
     ...lab,
     aim,
@@ -2803,6 +2940,7 @@ export const ALL_LABS = [
     code: program,
     pretest: buildQuiz(lab, pdfData, 'pretest'),
     posttest: buildQuiz(lab, pdfData, 'posttest'),
+    finalAssessment: buildFinalAssessment(lab, program),
   };
 });
 

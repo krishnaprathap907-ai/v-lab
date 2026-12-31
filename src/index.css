@@ -902,11 +902,23 @@ button, input, select, textarea {
 
   .lab-workspace .lab-view-layout {
     min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .lab-workspace .lab-view-menu {
     position: static;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+.lab-workspace .lab-view-content > .card {
+  width: 100%;
+  min-width: 0;
+}
+
+.lab-workspace .lab-view-menu-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .code-block {
@@ -1405,6 +1417,57 @@ button, input, select, textarea {
   .lab-editor-pane {
     border-right: none;
     border-bottom: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 700px) {
+  .lab-workspace .modal-header {
+    align-items: stretch;
+  }
+
+  .lab-workspace .modal-header > div:first-child {
+    min-width: 0;
+  }
+
+  .lab-workspace .modal-header > div:last-child {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .lab-workspace .lab-view-menu {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 8px 0 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    scrollbar-width: thin;
+  }
+
+  .lab-workspace .lab-view-menu-item {
+    flex: 0 0 auto;
+    width: auto;
+    min-width: 88px;
+    padding: 9px 12px;
+    text-align: center;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  .lab-workspace .lab-view-content {
+    padding: 4px 0 24px;
+  }
+
+  .lab-workspace .lab-view-content > .card {
+    padding: 14px;
+  }
+}
+
+@media (max-width: 420px) {
+  .lab-workspace .modal-header {
+    flex-direction: column;
+    gap: 10px;
   }
 }
 
