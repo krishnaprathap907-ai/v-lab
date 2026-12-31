@@ -1,4 +1,4 @@
-// Client-side code runner / simulator for VAB-CODE.
+// Client-side code runner / simulator for AI & DS VIRTUAL LAB.
 // Provides immediate in-browser execution for SQL (in-memory table engine),
 // HTML preview status, and lightweight simulation for Python, C, C++, and Java.
 
@@ -232,71 +232,74 @@ function extractSimplePrints(lang, code) {
         .join('');
       lines.push(text);
     }
+  } else if (lang === 'javascript' || lang === 'typescript') {
+    const re = /(?:console\.log|console\.info)\s*\((.*)\);?/g;
+    let m;
+    while ((m = re.exec(code))) {
+      lines.push(splitArgs(m[1]).map(stripQuotes).join(' '));
+    }
+  } else if (lang === 'rust') {
+    const re = /println!\s*\(\s*"((?:\\.|[^"\\])*)"(?:\s*,\s*([^)]*))?\)/g;
+    let m;
+    while ((m = re.exec(code))) {
+      lines.push(unescapeStr(m[1]) + (m[2] ? ` [args: ${m[2].trim()}]` : ''));
+    }
+  } else if (lang === 'go') {
+    const re = /fmt\.Println?\s*\((.*)\)/g;
+    let m;
+    while ((m = re.exec(code))) {
+      lines.push(splitArgs(m[1]).map(stripQuotes).join(' '));
+    }
+  } else if (lang === 'php') {
+    const re = /(?:echo|print)\s+(.+?);/g;
+    let m;
+    while ((m = re.exec(code))) {
+      lines.push(stripQuotes(m[1].trim()));
+    }
+  } else if (lang === 'ruby') {
+    const re = /\bputs\s+(.+)$/gm;
+    let m;
+    while ((m = re.exec(code))) {
+      lines.push(stripQuotes(m[1].trim()));
+    }
+  } else if (lang === 'kotlin') {
+    const re = /println\s*\((.*)\)/g;
+    let m;
+    while ((m = re.exec(code))) {
+      lines.push(splitArgs(m[1]).map(stripQuotes).join(' '));
+    }
   }
   return lines.join('\n').trim();
 }
 
 function matchBuiltInDemo(lang, code) {
   if (lang === 'python') {
-    if (code.includes('def fibonacci(') && code.includes('n = 10')) {
-      return 'VAB-CODE Python Output:\nFirst 10 Fibonacci numbers: [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]\nSum: 88\nMax: 34';
+    if (code.includes('a = 10') && code.includes('b = 20') && code.includes('total = a + b')) {
+      return 'Hello, AI & DS!\nFirst number: 10\nSecond number: 20\nSum: 30';
     }
-    if (code.includes('def binary_search(') && code.includes('target = 39')) {
-      return 'Array: [5, 12, 18, 27, 39, 44, 61, 78]\nFound 39 at index: 4';
+    if (code.includes('numbers = [10, 20, 30, 40, 50]') && code.includes('target = 30')) {
+      return 'Found 30 at index 2';
     }
-    if (code.includes('def quick_sort(') && code.includes('[38, 27, 43, 3, 9, 82, 10]')) {
-      return 'Original: [38, 27, 43, 3, 9, 82, 10]\nSorted:   [3, 9, 10, 27, 38, 43, 82]';
-    }
-    if (code.includes('def are_anagrams(')) {
-      return 'listen & silent: True\nhello & world: False';
-    }
-    if (code.includes('def hanoi(') && code.includes("hanoi(3, 'A', 'B', 'C')")) {
-      return [
-        'Move disk 1 from A -> C',
-        'Move disk 2 from A -> B',
-        'Move disk 1 from C -> B',
-        'Move disk 3 from A -> C',
-        'Move disk 1 from B -> A',
-        'Move disk 2 from B -> C',
-        'Move disk 1 from A -> C',
-      ].join('\n');
-    }
-    if (code.includes('class LinkedList') && code.includes('[10, 20, 30, 40]')) {
-      return '10 -> 20 -> 30 -> 40 -> NULL';
-    }
-    if (code.includes('def merge_sort(') && code.includes('[38, 27, 43, 3, 9, 82, 10]')) {
-      return 'Sorted: [3, 9, 10, 27, 38, 43, 82]';
-    }
-    if (code.includes('Dijkstra Shortest Path Demo')) {
-      return [
-        'Dijkstra Shortest Path Demo',
-        'Shortest distance A -> A: 0',
-        'Shortest distance A -> B: 4',
-        'Shortest distance A -> C: 2',
-        'Shortest distance A -> D: 5',
-        'Shortest distance A -> E: 9',
-      ].join('\n');
+    if (code.includes('numbers = [12, 45, 7, 89, 23]') && code.includes('largest = numbers[0]')) {
+      return 'Numbers: [12, 45, 7, 89, 23]\nLargest number: 89';
     }
   }
   if (lang === 'c') {
-    if (code.includes('int binarySearch(') && code.includes('target = 48')) {
-      return 'Binary Search Result for 48: index 3';
+    if (code.includes('int a = 10;') && code.includes('int b = 20;') && code.includes('sum = a + b')) {
+      return 'Hello, AI & DS!\nSum = 30';
     }
-    if (code.includes('int isBalanced(') && code.includes('"{[()]}"')) {
-      return 'Expression {[()]} balanced: YES';
-    }
-    if (code.includes('Matrix Product:')) {
-      return 'Matrix Product:\n19 22\n43 50';
+    if (code.includes('int arr[] = {10, 20, 30, 40, 50};') && code.includes('Sum of array')) {
+      return 'Sum of array = 150';
     }
   }
   if (lang === 'cpp') {
-    if (code.includes('{64, 25, 12, 22, 11}') && code.includes('sort(nums.begin()')) {
-      return 'Sorted Vector: 11 12 22 25 64 ';
+    if (code.includes('int a = 10;') && code.includes('int b = 20;') && code.includes('sum = a + b')) {
+      return 'Hello, AI & DS!\nSum = 30';
     }
   }
   if (lang === 'java') {
-    if (code.includes('String name = "VAB-CODE"') && code.includes('Sum of squares')) {
-      return 'Hello from VAB-CODE Java 17!\nSum of squares (1..5): 55';
+    if (code.includes('int a = 10;') && code.includes('int b = 20;') && code.includes('sum = a + b')) {
+      return 'Hello, AI & DS!\nSum = 30';
     }
   }
   return null;
@@ -343,4 +346,21 @@ export function executeCode(lang, code, stdin = '') {
     status: 'Ready',
     ms: elapsed(),
   };
+}
+
+export async function executeCodeOnServer(lang, code, stdin = '') {
+  const response = await fetch('/api/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ language: lang, code, input: stdin }),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    return {
+      output: error.output || `Execution request failed (${response.status}).`,
+      status: 'Error',
+      ms: 0,
+    };
+  }
+  return response.json();
 }

@@ -1,86 +1,444 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Play,
   BookOpen,
-  Compass,
-  Cpu,
   Code2,
-  FileText,
-  Copy,
-  Download,
-  Share2,
   RotateCcw,
   Trash2,
-  Upload,
   CheckCircle2,
   Bookmark,
   ChevronDown,
   ChevronUp,
-  Sun,
-  Moon,
-  Droplets,
   Sparkles,
   Trophy,
   X,
+  ClipboardPaste,
 } from 'lucide-react';
 import {
   LANGUAGES,
   DSA_STARTERS,
+  LAB_SUBJECTS,
   ALL_LABS,
-  EXPLORE_SIMULATORS,
-  EXPLORE_RUNTIMES,
   DAILY_QUIZ,
   FAQS,
 } from './data/catalog.js';
-import { executeCode } from './utils/runner.js';
+import { executeCode, executeCodeOnServer } from './utils/runner.js';
 import DsaPlayground from './components/DsaPlayground.jsx';
-import MicroprocessorSim from './components/MicroprocessorSim.jsx';
-import LabPdfModal from './components/LabPdfModal.jsx';
+
+function explainCodeLine(line, lang) {
+  const trimmed = line.trim();
+  if (!trimmed) return 'Blank line: separates statements and makes the code easier to read.';
+
+  if (trimmed.startsWith('#') || trimmed.startsWith('//') || trimmed.startsWith('--')) {
+    return 'Comment: an explanation for humans; the computer skips this line.';
+  }
+
+  if (lang === 'python') {
+    if (/^(from .+ import|import )/.test(trimmed)) return 'Import: loads functions or modules needed by the program.';
+    if (/^print\s*\(/.test(trimmed)) return 'Print: displays the value or text inside parentheses on the console.';
+    if (/^def /.test(trimmed)) return 'Function definition: creates a reusable block of code. The indented lines below belong to it.';
+    if (/^(if|elif|for|while|try|except|with|class )/.test(trimmed)) return 'Control-flow statement: runs or repeats the indented block when its condition or setup applies.';
+    if (/^else\s*:/.test(trimmed)) return 'Else: runs when the preceding condition is false.';
+    if (/^return\b/.test(trimmed)) return 'Return: sends a value back to the code that called the function.';
+    if (/^(for|while)\b/.test(trimmed)) return 'Loop: repeats the indented statements while the loop condition or sequence applies.';
+  }
+
+  if (lang === 'sql') {
+    if (/^CREATE TABLE/.test(trimmed)) return 'CREATE TABLE: defines a table and the columns it will store.';
+    if (/^INSERT INTO/.test(trimmed)) return 'INSERT: adds one or more records into the table.';
+    if (/^SELECT/.test(trimmed)) return 'SELECT: retrieves and displays data that matches the query.';
+    if (/^UPDATE/.test(trimmed)) return 'UPDATE: changes existing rows in a table.';
+    if (/^DELETE/.test(trimmed)) return 'DELETE: removes rows that match the condition.';
+  }
+
+  if (lang === 'html') {
+    if (/^<!DOCTYPE/.test(trimmed)) return 'Document declaration: tells the browser that this is an HTML document.';
+    if (/^<html/.test(trimmed)) return 'HTML root: contains all page content.';
+    if (/^<(head|body|main|section|div|p|h[1-6])/.test(trimmed)) return 'HTML element: creates a visible or structural part of the page.';
+    if (/^<script/.test(trimmed)) return 'Script: starts JavaScript code that can add behavior to the page.';
+  }
+
+  if (/^(printf|cout|console\.log|System\.out\.println)\s*\(/.test(trimmed)) {
+    return 'Output statement: displays a value or message in the console.';
+  }
+  if (/^(int|float|double|char|String|var|let|const)\s+/.test(trimmed)) {
+    return 'Variable declaration: creates a named value that can be used later in the program.';
+  }
+  if (/^(public\s+)?(static\s+)?(void|int|float|double|String)\s+\w+\s*\(/.test(trimmed)) {
+    return 'Function or method: defines reusable code that may accept inputs and optionally return a result.';
+  }
+  if (/^(if|else|for|while|switch)\b/.test(trimmed)) {
+    return 'Control-flow statement: decides or repeats which block of code should run.';
+  }
+  if (/[=+\-*/%]\s*/.test(trimmed) && !/[=!<>]=?/.test(trimmed)) {
+    return 'Expression or assignment: calculates a value and/or stores it in a variable.';
+  }
+  if (trimmed.endsWith(';') || trimmed.endsWith('}')) {
+    return 'Statement or block ending: completes an instruction or closes a code block.';
+  }
+
+  return 'Code statement: performs an instruction. Check its nearby lines for the value or object it uses.';
+}
+
+function analyzeCodeExecution(lang, code, status, output) {
+  const sourceLines = code.split('\n');
+  const explanations = sourceLines
+    .map((line, index) => ({
+      line: index + 1,
+      text: line.trim() || '(blank)',
+      meaning: explainCodeLine(line, lang),
+    }))
+    .filter((item) => item.text !== '(blank)' && item.text !== '');
+
+  const issues = [];
+  const combined = `${status} ${output}`;
+  if (/SyntaxError|syntax error|unexpected token|unexpected end|parse error/i.test(combined)) {
+    issues.push('A syntax error was detected. Check brackets, quotes, colons, commas, and semicolons near the reported line.');
+  }
+  if (/NameError|undefined variable|not defined/i.test(combined)) {
+    issues.push('A name is used before it is declared or is spelled differently from its declaration.');
+  }
+  if (/IndentationError|indentation/i.test(combined)) {
+    issues.push('Python indentation is incorrect. Align statements in the same block with equal spaces and avoid mixing tabs.');
+  }
+  if (/TypeError/i.test(combined)) {
+    issues.push('The operation received a value of the wrong type. Check whether values are strings, numbers, lists, or other types.');
+  }
+  if (/ZeroDivisionError|division by zero/i.test(combined)) {
+    issues.push('The program divides by zero. Add a check that the divisor is not zero before dividing.');
+  }
+
+  if (lang === 'python') {
+    sourceLines.forEach((line, index) => {
+      const trimmed = line.trim();
+      if (/^(def |if |elif |else|for |while |try|except|with |class )/.test(trimmed) && !trimmed.endsWith(':')) {
+        issues.push(`Line ${index + 1}: add a colon (:) at the end of this Python header.`);
+      }
+    });
+  }
+
+  if (status === 'Error') {
+    issues.push('The execution reported an error. Fix the first error shown, then run the code again.');
+  }
+
+  return {
+    explanations,
+    issues: [...new Set(issues)],
+    status,
+  };
+}
+
+export const LAB_FILE_LABELS = {
+  python: 'main.py',
+  c: 'main.c',
+  cpp: 'main.cpp',
+  java: 'Main.java',
+  html: 'index.html',
+  sql: 'query.sql',
+};
+
+export function buildLabCode(lab, lang) {
+  const base = lab.code || '';
+  if (lang === 'python') {
+    return `# ${lab.title}\n# Experiment ${lab.expNo} - ${lab.subject} (${lab.courseCode})\n\n${base}\n\nprint("Expected output from the lab manual is shown in the Procedure tab.")\n`;
+  }
+  if (lang === 'c') {
+    return `#include <stdio.h>\n\n/* ${lab.title} - Experiment ${lab.expNo} */\nint main() {\n    printf("DBMS / Programming experiment: ${lab.title}\\n");\n    printf("Run the manual statements and compare with the expected output.\\n");\n    return 0;\n}\n`;
+  }
+  if (lang === 'cpp') {
+    return `#include <iostream>\n\n/* ${lab.title} - Experiment ${lab.expNo} */\nint main() {\n    std::cout << "Experiment ${lab.expNo}: ${lab.title} << std::endl;\n    std::cout << "Write your logic and compare with the expected output." << std::endl;\n    return 0;\n}\n`;
+  }
+  if (lang === 'java') {
+    return `public class Main {\n    public static void main(String[] args) {\n        System.out.println("Experiment ${lab.expNo}: ${lab.title}");\n        System.out.println("Write your logic and compare with the expected output.");\n    }\n}\n`;
+  }
+  if (lang === 'sql') {
+    return `-- ${lab.title}\n-- Experiment ${lab.expNo} - ${lab.subject}\n${base}\n`;
+  }
+  if (lang === 'html') {
+    return `<!DOCTYPE html>\n<html>\n<head>\n  <title>Experiment ${lab.expNo}</title>\n</head>\n<body>\n  <h1>${lab.title}</h1>\n  <p>Use this sandbox to experiment with HTML, CSS, and JavaScript.</p>\n</body>\n</html>\n`;
+  }
+  return base;
+}
+
+const MIN_IDE_LINES = [
+  '// Type your own code here and press Run Code.',
+  'print("Hello from the AI & DS VIRTUAL LAB IDE")',
+];
+
+const QUIZ_KEYS = {
+  pre: 'aids_lab_pretest',
+  post: 'aids_lab_posttest',
+};
+
+function normalizeStored(value) {
+  let parsed = null;
+  try {
+    parsed = value ? JSON.parse(value) : null;
+  } catch {
+    parsed = null;
+  }
+  parsed = parsed && typeof parsed === 'object' ? parsed : {};
+  return {
+    index: Number.isInteger(parsed.index) ? parsed.index : 0,
+    answers: Array.isArray(parsed.answers) ? parsed.answers : [],
+    score: Number.isFinite(parsed.score) ? parsed.score : 0,
+    done: parsed.done === true,
+  };
+}
+
+function LabQuiz({ lab }) {
+  const questions = lab.pretest || [];
+  const postQuestions = lab.posttest || [];
+
+  return (
+    <div className="lab-quiz">
+      <LabQuizSet
+        title="Pretest"
+        questions={questions}
+        storeKey={`${QUIZ_KEYS.pre}_${lab.id}`}
+        accent="var(--accent)"
+      />
+      <LabQuizSet
+        title="Posttest"
+        questions={postQuestions}
+        storeKey={`${QUIZ_KEYS.post}_${lab.id}`}
+        accent="#1f6b56"
+      />
+    </div>
+  );
+}
+
+function LabQuizSet({ title, questions, storeKey, accent }) {
+  const quizKey = storeKey;
+  const [attempt, setAttempt] = useState(() => {
+    try {
+      return normalizeStored(localStorage.getItem(quizKey));
+    } catch {
+      return normalizeStored(null);
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.removeItem(quizKey);
+      localStorage.setItem(quizKey, JSON.stringify(attempt));
+    } catch {}
+  }, [attempt, quizKey]);
+
+  if (!questions?.length) {
+    return (
+      <div className="card" style={{ padding: '14px 16px', color: 'var(--text-muted)' }}>
+        <strong>{title}:</strong> No questions provided for this experiment yet.
+      </div>
+    );
+  }
+
+  const total = questions.length;
+  const current = questions[attempt.index] || questions[0];
+  const answered = attempt.answers[attempt.index];
+  const finished = attempt.done;
+
+  const choose = (idx) => {
+    if (attempt.answers[attempt.index] !== undefined || attempt.done) return;
+    setAttempt((prev) => {
+      const answers = [...prev.answers];
+      answers[prev.index] = idx;
+      return {
+        ...prev,
+        answers,
+        score: prev.score + (idx === current.ans ? 1 : 0),
+      };
+
+      const submitFill = (value) => {
+        if (answered !== undefined || attempt.done) return;
+        const normalized = String(value || '').trim();
+        if (!normalized) return;
+        setAttempt((prev) => {
+          const answers = [...prev.answers];
+          answers[prev.index] = normalized;
+          const correct = normalized.toLowerCase() === String(current.answer || '').trim().toLowerCase();
+          return {
+            ...prev,
+            answers,
+            score: prev.score + (correct ? 1 : 0),
+          };
+        });
+      };
+    });
+  };
+
+  const next = () => {
+    setAttempt((prev) => {
+      if (prev.index + 1 < total) return { ...prev, index: prev.index + 1 };
+      return { ...prev, done: true };
+    });
+  };
+
+  const restart = () => {
+    setAttempt({ index: 0, answers: [], score: 0, done: false });
+  };
+
+  if (finished) {
+    return (
+      <div className="card" style={{ padding: '16px', textAlign: 'center' }}>
+        <Trophy size={34} color={accent} />
+        <h4 style={{ margin: '8px 0 4px' }}>{title} complete</h4>
+        <p style={{ margin: '0 0 12px', color: 'var(--text-muted)' }}>
+          You scored {attempt.score} / {total}
+        </p>
+        <button className="btn btn-primary btn-sm" onClick={restart}>
+          Try Again
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="card" style={{ padding: '16px', marginBottom: 14 }}>
+      <div className="badge-row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+        <span className="badge" style={{ background: accent, color: '#fff', borderColor: 'transparent' }}>
+          {title}
+        </span>
+        <span className="badge">
+          Question {attempt.index + 1} / {total} • Score: {attempt.score}
+        </span>
+      </div>
+      <h4 style={{ margin: '0 0 12px' }}>{current.q}</h4>
+      {current.type === 'fill' ? (
+        <FillBlankQuestion
+          question={current}
+          answered={answered}
+          onSubmit={submitFill}
+        />
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {current.opts.map((opt, idx) => {
+            const isCorrect = idx === current.ans;
+            const picked = attempt.answers[attempt.index] === idx;
+            let border = 'var(--border)';
+            if (answered !== undefined) {
+              if (isCorrect) border = 'var(--success)';
+              else if (picked) border = 'var(--danger)';
+            }
+            return (
+              <button
+                key={opt}
+                className="btn"
+                style={{ justifyContent: 'flex-start', borderColor: border, padding: '10px 12px', textAlign: 'left' }}
+                disabled={answered !== undefined}
+                onClick={() => choose(idx)}
+              >
+                {opt}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {answered !== undefined && (
+        <div style={{ marginTop: 12 }}>
+          <div style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginBottom: 10 }}>
+            <strong>Explanation:</strong> {current.exp}
+          </div>
+          {attempt.index + 1 < total ? (
+            <button className="btn btn-primary btn-sm" onClick={next}>
+              Next Question →
+            </button>
+          ) : (
+            <button className="btn btn-primary btn-sm" onClick={next}>
+              See Result
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FillBlankQuestion({ question, answered, onSubmit }) {
+  const [value, setValue] = useState('');
+  const correct = answered !== undefined
+    && String(answered).trim().toLowerCase() === String(question.answer).trim().toLowerCase();
+  return (
+    <div>
+      <pre className="code-block" style={{ whiteSpace: 'pre-wrap', marginBottom: 10 }}>
+        {question.code}
+      </pre>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <input
+          className="search-input"
+          style={{ flex: 1 }}
+          value={answered !== undefined ? String(answered) : value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') onSubmit(value);
+          }}
+          disabled={answered !== undefined}
+          placeholder="Type the missing program text"
+          aria-label="Missing program text"
+        />
+        <button
+          className="btn btn-primary btn-sm"
+          onClick={() => onSubmit(value)}
+          disabled={answered !== undefined || !value.trim()}
+        >
+          Submit
+        </button>
+      </div>
+      {answered !== undefined && (
+        <div style={{ marginTop: 8, color: correct ? 'var(--success)' : 'var(--danger)', fontWeight: 600 }}>
+          {correct ? 'Correct' : `Correct answer: ${question.answer}`}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function App() {
   const [page, setPage] = useState('editor');
-  const [theme, setTheme] = useState('light');
 
   // Editor state
   const [lang, setLang] = useState('python');
   const [code, setCode] = useState(() => {
     try {
-      return localStorage.getItem('vab_code_python') || LANGUAGES[0].starter;
+      return localStorage.getItem('aids_lab_code_python') || LANGUAGES[0].starter;
     } catch {
       return LANGUAGES[0].starter;
     }
   });
-  const [stdin, setStdin] = useState('');
   const [output, setOutput] = useState(
-    'Welcome to VAB-CODE (vab-code)! Select a language, write your code, and hit Run.'
+    'Welcome to SEC VIRTUAL LAB Select a language, write your code, and hit Run.'
   );
+  const [codeExplanation, setCodeExplanation] = useState(null);
   const [status, setStatus] = useState('Ready');
   const [execMs, setExecMs] = useState(0);
   const [activeTitle, setActiveTitle] = useState('main.py');
   const [cursor, setCursor] = useState({ ln: 1, col: 1 });
-  const [showPdf, setShowPdf] = useState(false);
   const [toast, setToast] = useState('');
 
-  // CV Canvas state
-  const canvasRef = useRef(null);
-  const [cvImage, setCvImage] = useState(null);
-  const [cvFilter, setCvFilter] = useState('none');
-  const [cvCount, setCvCount] = useState(0);
+  // Lab details modal state
+  const [selectedLab, setSelectedLab] = useState(null);
+  const [labTab, setLabTab] = useState('aim');
+  const [labCode, setLabCode] = useState('');
+  const [labLang, setLabLang] = useState('python');
+  const [labOutput, setLabOutput] = useState('');
+  const [labStatus, setLabStatus] = useState('Ready');
+  const [labEditorActive, setLabEditorActive] = useState(true);
+  const labLineCount = labCode.split('\n').length;
 
   // Labs state (AI & DS only)
   const [semFilter, setSemFilter] = useState('All');
+  const [selectedSubjectCode, setSelectedSubjectCode] = useState(null);
   const [search, setSearch] = useState('');
-  const [selectedLab, setSelectedLab] = useState(null);
   const [completedLabs, setCompletedLabs] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('vab_completed_labs') || '[]');
+      return JSON.parse(localStorage.getItem('aids_lab_completed_labs') || '[]');
     } catch {
       return [];
     }
   });
   const [bookmarks, setBookmarks] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('vab_bookmarks') || '[]');
+      return JSON.parse(localStorage.getItem('aids_lab_bookmarks') || '[]');
     } catch {
       return [];
     }
@@ -101,26 +459,32 @@ export default function App() {
   );
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
-
-  useEffect(() => {
     try {
-      localStorage.setItem(`vab_code_${lang}`, code);
+      localStorage.setItem(`aids_lab_code_${lang}`, code);
     } catch {
       // ignore storage errors
     }
   }, [code, lang]);
 
   useEffect(() => {
+    if (!selectedLab) return;
+    setLabTab('aim');
+    setLabLang(selectedLab.lang);
+    setLabCode('');
+    setLabOutput('');
+    setLabStatus('Ready');
+    setLabEditorActive(true);
+  }, [selectedLab]);
+
+  useEffect(() => {
     try {
-      localStorage.setItem('vab_completed_labs', JSON.stringify(completedLabs));
+      localStorage.setItem('aids_lab_completed_labs', JSON.stringify(completedLabs));
     } catch {}
   }, [completedLabs]);
 
   useEffect(() => {
     try {
-      localStorage.setItem('vab_bookmarks', JSON.stringify(bookmarks));
+      localStorage.setItem('aids_lab_bookmarks', JSON.stringify(bookmarks));
     } catch {}
   }, [bookmarks]);
 
@@ -134,7 +498,7 @@ export default function App() {
     const obj = LANGUAGES.find((l) => l.id === newLang) || LANGUAGES[0];
     let saved = null;
     try {
-      saved = localStorage.getItem(`vab_code_${newLang}`);
+      saved = localStorage.getItem(`aids_lab_code_${newLang}`);
     } catch {}
     setCode(saved || obj.starter);
     setActiveTitle(obj.file);
@@ -142,11 +506,49 @@ export default function App() {
     setExecMs(0);
   };
 
-  const handleRun = () => {
-    const res = executeCode(lang, code, stdin);
+  const handleRun = async () => {
+    const res = ['html', 'sql'].includes(lang)
+      ? executeCode(lang, code, '')
+      : await executeCodeOnServer(lang, code, '');
     setOutput(res.output);
     setStatus(res.status);
     setExecMs(res.ms);
+    setCodeExplanation(analyzeCodeExecution(lang, code, res.status, res.output));
+  };
+
+  const openLabDetails = (lab) => {
+    setLabTab('aim');
+    setSelectedLab(lab);
+  };
+
+  const handleLabRun = async () => {
+    const res = ['html', 'sql'].includes(labLang)
+      ? executeCode(labLang, labCode, '')
+      : await executeCodeOnServer(labLang, labCode, '');
+    setLabOutput(res.output);
+    setLabStatus(res.status);
+  };
+
+  const handleLabKeyDown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      handleLabRun();
+    }
+  };
+
+  const handleLabClear = () => {
+    setLabOutput('');
+    setLabStatus('Ready');
+  };
+
+  const resetLabCode = () => {
+    if (selectedLab) {
+      setLabCode(selectedLab.code || '');
+      setLabLang(selectedLab.lang);
+      setLabOutput('');
+      setLabStatus('Ready');
+      showToast('Reset to the lab manual code');
+    }
   };
 
   const handleKeyDown = (e) => {
@@ -162,132 +564,41 @@ export default function App() {
     setCursor({ ln: before.length, col: before[before.length - 1].length + 1 });
   };
 
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(code);
-    showToast('Code copied to clipboard');
-  };
-
-  const handleDownload = () => {
-    const blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = currentLangObj.file;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleShare = async () => {
-    const encoded = btoa(unescape(encodeURIComponent(code)));
-    const url = `${window.location.origin}${window.location.pathname}#lang=${lang}&code=${encoded}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      showToast('Shareable link copied!');
-    } catch {
-      showToast('Share link ready in URL');
-    }
-  };
-
-  const openLabInIde = (lab) => {
-    setLang(lab.lang);
-    setCode(lab.code);
-    setActiveTitle(lab.title);
-    setSelectedLab(null);
-    setPage('editor');
-    showToast(`Loaded: ${lab.title}`);
-    setTimeout(() => {
-      document.getElementById('editorSection')?.scrollIntoView({ behavior: 'smooth' });
-    }, 80);
-  };
-
-  // CV Image processing
-  const handleImageUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const img = new Image();
-    img.onload = () => {
-      setCvImage(img);
-      setCvCount((c) => c + 1);
-      applyFilter(img, cvFilter);
-    };
-    img.src = URL.createObjectURL(file);
-  };
-
-  const applyFilter = (img, filter) => {
-    const canvas = canvasRef.current;
-    if (!canvas || !img) return;
-    const ctx = canvas.getContext('2d');
-    const maxW = 420;
-    const scale = Math.min(1, maxW / img.width);
-    canvas.width = img.width * scale;
-    canvas.height = img.height * scale;
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-    if (filter === 'none') return;
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const d = imgData.data;
-
-    for (let i = 0; i < d.length; i += 4) {
-      const r = d[i], g = d[i + 1], b = d[i + 2];
-      const gray = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (filter === 'grayscale') {
-        d[i] = d[i + 1] = d[i + 2] = gray;
-      } else if (filter === 'threshold') {
-        const v = gray > 128 ? 255 : 0;
-        d[i] = d[i + 1] = d[i + 2] = v;
-      } else if (filter === 'invert') {
-        d[i] = 255 - r;
-        d[i + 1] = 255 - g;
-        d[i + 2] = 255 - b;
-      } else if (filter === 'edge') {
-        const v = Math.abs(r - g) + Math.abs(g - b) + Math.abs(b - r);
-        const e = v > 45 ? 255 : 0;
-        d[i] = d[i + 1] = d[i + 2] = e;
-      }
-    }
-    ctx.putImageData(imgData, 0, 0);
-  };
-
-  useEffect(() => {
-    if (cvImage) applyFilter(cvImage, cvFilter);
-  }, [cvFilter, cvImage]);
-
-  const downloadCanvas = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const a = document.createElement('a');
-    a.download = `vab-cv-${cvFilter}.png`;
-    a.href = canvas.toDataURL('image/png');
-    a.click();
-  };
-
-  const filteredLabs = useMemo(() => {
-    return ALL_LABS.filter((lab) => {
-      if (semFilter !== 'All' && String(lab.sem) !== semFilter) return false;
-      if (
-        search &&
-        !`${lab.title} ${lab.subject} ${lab.lang}`.toLowerCase().includes(search.toLowerCase())
-      ) {
+  const filteredSubjects = useMemo(() => {
+    return LAB_SUBJECTS.filter((sub) => {
+      if (semFilter !== 'All' && String(sub.sem) !== semFilter) return false;
+      if (search && !`${sub.name} ${sub.code}`.toLowerCase().includes(search.toLowerCase())) {
         return false;
       }
       return true;
     });
   }, [semFilter, search]);
 
-  const validCompletedCount = useMemo(
-    () => completedLabs.filter((id) => ALL_LABS.some((l) => l.id === id)).length,
-    [completedLabs]
+  const selectedSubject = useMemo(
+    () => LAB_SUBJECTS.find((s) => s.code === selectedSubjectCode) || null,
+    [selectedSubjectCode]
   );
+
+  const filteredLabs = useMemo(() => {
+    return ALL_LABS.filter((lab) => {
+      if (selectedSubjectCode && lab.courseCode !== selectedSubjectCode) return false;
+      if (semFilter !== 'All' && String(lab.sem) !== semFilter) return false;
+      if (
+        search &&
+        !`${lab.title} ${lab.subject} ${lab.lang} ${lab.expNo ? `ex ${lab.expNo}` : ''}`.toLowerCase().includes(search.toLowerCase())
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [selectedSubjectCode, semFilter, search]);
+
   const validBookmarksCount = useMemo(
     () => bookmarks.filter((id) => ALL_LABS.some((l) => l.id === id)).length,
     [bookmarks]
   );
 
   const lineCount = code.split('\n').length;
-
-  const cycleTheme = () => {
-    setTheme((t) => (t === 'dark' ? 'ocean' : t === 'ocean' ? 'light' : 'dark'));
-  };
 
   return (
     <div id="top">
@@ -316,6 +627,11 @@ export default function App() {
                 Recognized Under Section 2(f) &amp; 12(B) of the UGC Act, 1956
               </span>
             </span>
+            <img
+              className="brand__anniversary"
+              src="/assets/images/25-years.png"
+              alt="Celebrating 25 Years – Sengunthar Engineering College"
+            />
           </a>
 
           <div className="hdr-right">
@@ -324,28 +640,12 @@ export default function App() {
                 <Code2 size={14} /> Editor
               </button>
               <button className={`nav-link ${page === 'labs' ? 'active' : ''}`} onClick={() => setPage('labs')}>
-                <BookOpen size={14} /> Labs ({ALL_LABS.length})
-              </button>
-              <button className={`nav-link ${page === 'explore' ? 'active' : ''}`} onClick={() => setPage('explore')}>
-                <Compass size={14} /> Explore
+                <BookOpen size={14} /> Labs ({LAB_SUBJECTS.length})
               </button>
               <button className={`nav-link ${page === 'dsa' ? 'active' : ''}`} onClick={() => setPage('dsa')}>
                 <Sparkles size={14} /> DSA
               </button>
-              <button className={`nav-link ${page === 'microprocessor' ? 'active' : ''}`} onClick={() => setPage('microprocessor')}>
-                <Cpu size={14} /> MPMC
-              </button>
-              
             </nav>
-
-            <div className="nav-actions">
-              <button className="btn btn-icon" onClick={cycleTheme} title={`Theme: ${theme}`}>
-                {theme === 'light' ? <Sun size={15} /> : theme === 'ocean' ? <Droplets size={15} /> : <Moon size={15} />}
-              </button>
-              <button className="btn btn-primary btn-sm" onClick={() => setShowPdf(true)}>
-                <FileText size={14} /> Lab PDF
-              </button>
-            </div>
           </div>
         </div>
       </header>
@@ -356,12 +656,9 @@ export default function App() {
           <>
             {/* Hero */}
             <section className="hero container">
-              <div className="hero-pill">
-                <Droplets size={14} /> Client-Side IDE & Computer Science Learning Workbench
-              </div>
-              <h1>VAB-CODE — In-Browser Compiler & Engineering Labs</h1>
+              <h1>AI & DS VIRTUAL LAB </h1>
               <p>
-                Write, run, format, and export Lab PDFs in Python 3.11 WASM, SQLite WASM, C, C++, Java, and
+                Write, run, and practice code in Python 3.11 WASM, SQLite WASM, C, C++, Java, and
                 HTML/CSS/JS directly in your browser with instant client-side execution and zero server setup.
               </p>
               <div className="hero-ctas">
@@ -369,16 +666,11 @@ export default function App() {
                   <Play size={15} /> Start Coding Now
                 </a>
                 <button className="btn" onClick={() => setPage('labs')}>
-                  <BookOpen size={15} /> Browse AI & DS Labs ({ALL_LABS.length})
-                </button>
-                <button className="btn" onClick={() => setPage('explore')}>
-                  Explore All 14+ Tools →
+                  <BookOpen size={15} /> Browse AI & DS Labs ({LAB_SUBJECTS.length})
                 </button>
               </div>
               <div className="stats-row">
-                <div className="stat-card"><div className="stat-value">8</div><div className="stat-label">Runtimes</div></div>
-                <div className="stat-card"><div className="stat-value">{ALL_LABS.length}</div><div className="stat-label">AI & DS Labs</div></div>
-                <div className="stat-card"><div className="stat-value">14+</div><div className="stat-label">CS Toolkits</div></div>
+                <div className="stat-card"><div className="stat-value">{LAB_SUBJECTS.length}</div><div className="stat-label">AI & DS Labs</div></div>
                 <div className="stat-card"><div className="stat-value">100%</div><div className="stat-label">Free & Private</div></div>
               </div>
             </section>
@@ -420,9 +712,6 @@ export default function App() {
                   </div>
 
                   <div className="ide-toolbar-group">
-                    <button className="btn btn-sm" onClick={handleCopy} title="Copy code"><Copy size={14} /> Copy</button>
-                    <button className="btn btn-sm" onClick={handleDownload} title="Download file"><Download size={14} /> Download</button>
-                    <button className="btn btn-sm" onClick={handleShare} title="Copy share link"><Share2 size={14} /> Share</button>
                     <button
                       className="btn btn-sm"
                       onClick={() => {
@@ -464,27 +753,19 @@ export default function App() {
                         spellCheck={false}
                       />
                     </div>
-                    <div className="stdin-box">
-                      <label>
-                        <span>Custom Input (stdin)</span>
-                        <span>{currentLangObj.stdinHint}</span>
-                      </label>
-                      <textarea
-                        value={stdin}
-                        onChange={(e) => setStdin(e.target.value)}
-                        placeholder="Enter program input (optional)..."
-                      />
-                    </div>
                   </div>
 
-                  {/* Right: Output + CV Canvas */}
-                  <div className="ide-pane">
+                  {/* Right: Output */}
+                  <div className="ide-pane ide-pane-right">
                     <div className="pane-header">
                       <span>{lang === 'html' ? 'Live Sandbox Preview' : 'Console Output'}</span>
                       <button
                         className="btn btn-sm"
                         style={{ padding: '3px 8px', fontSize: '0.72rem' }}
-                        onClick={() => setOutput('')}
+                        onClick={() => {
+                          setOutput('');
+                          setCodeExplanation(null);
+                        }}
                       >
                         <Trash2 size={12} /> Clear
                       </button>
@@ -498,55 +779,43 @@ export default function App() {
                         srcDoc={code}
                       />
                     ) : (
-                      <div className="console-output">{output}</div>
-                    )}
+                      <>
+                        <div className="console-output">{output}</div>
+                        {codeExplanation && (
+                          <div className="code-explanation">
+                            <div className="code-explanation-title">
+                              <BookOpen size={14} /> Code Explanation
+                            </div>
 
-                    {/* Computer Vision Canvas */}
-                    <div className="cv-panel">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                        <strong style={{ fontSize: '0.8rem' }}>
-                          Computer Vision Canvas <span className="badge">{cvCount} Images</span>
-                        </strong>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <select
-                            className="select-input"
-                            style={{ padding: '4px 8px', fontSize: '0.75rem' }}
-                            value={cvFilter}
-                            onChange={(e) => setCvFilter(e.target.value)}
-                          >
-                            <option value="none">Original</option>
-                            <option value="grayscale">Grayscale</option>
-                            <option value="edge">Edge Detect</option>
-                            <option value="threshold">Threshold</option>
-                            <option value="invert">Invert</option>
-                          </select>
-                          <label className="btn btn-sm" style={{ cursor: 'pointer', padding: '4px 8px', fontSize: '0.75rem' }}>
-                            <Upload size={12} /> Upload Image
-                            <input type="file" accept="image/*" hidden onChange={handleImageUpload} />
-                          </label>
-                          {cvImage && (
-                            <button className="btn btn-sm" style={{ padding: '4px 8px', fontSize: '0.75rem' }} onClick={downloadCanvas}>
-                              <Download size={12} /> PNG
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      <div className="cv-canvas-wrap">
-                        {cvImage ? (
-                          <canvas ref={canvasRef} />
-                        ) : (
-                          <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                            Upload an image above to apply real-time OpenCV-style filters with 1-click HD PNG download.
-                          </p>
+                            {codeExplanation.issues.length > 0 && (
+                              <div className="code-explanation-errors">
+                                <strong>What went wrong & how to fix it</strong>
+                                <ul>
+                                  {codeExplanation.issues.map((issue, index) => (
+                                    <li key={index}>{issue}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+
+                            <div className="code-explanation-lines">
+                              {codeExplanation.explanations.map((item) => (
+                                <div className="code-explanation-row" key={item.line}>
+                                  <span className="code-explanation-line">Line {item.line}</span>
+                                  <code>{item.text}</code>
+                                  <span>{item.meaning}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
                         )}
-                      </div>
-                    </div>
+                      </>
+                    )}
                   </div>
                 </div>
 
                 <div className="ide-statusbar">
                   <span>Ln {cursor.ln}, Col {cursor.col} • {currentLangObj.runtime}</span>
-                  <span>Ctrl + Enter to run • <strong style={{ color: status === 'Error' ? 'var(--danger)' : 'var(--success)' }}>{status}</strong> ({execMs}ms)</span>
                 </div>
               </div>
             </section>
@@ -554,9 +823,9 @@ export default function App() {
             {/* Platform Overview */}
             <section className="section container">
               <div className="section-eyebrow">Platform Overview</div>
-              <h2 className="section-title" style={{ marginBottom: 14 }}>What is VAB-CODE?</h2>
+              <h2 className="section-title" style={{ marginBottom: 14 }}>What is Virtual Lab?</h2>
               <p style={{ color: 'var(--text-muted)', maxWidth: 820, marginBottom: 24 }}>
-                VAB-CODE is an online coding and computer science learning platform created to make programming
+                Virtual Lab is an online coding and computer science learning platform created to make programming
                 education accessible and barrier-free. It provides in-browser coding practice across popular
                 languages alongside interactive learning tools, algorithm visualizers, and curriculum-aligned
                 computer science labs.
@@ -602,115 +871,244 @@ export default function App() {
                 <h2 className="section-title">AI & DS Practical Labs Catalog</h2>
               </div>
               <div className="badge-row">
-                <span className="badge badge-accent">Syllabus Completion: {validCompletedCount} / {ALL_LABS.length}</span>
                 <span className="badge">Bookmarked: {validBookmarksCount}</span>
               </div>
             </div>
 
-            <div className="filters-bar">
+            <div className="filters-bar" style={{ gap: 10 }}>
               <span className="badge badge-accent" style={{ padding: '7px 12px', fontSize: '0.82rem' }}>
                 Department: AI & DS
               </span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {['All', '1', '2', '3', '4', '5', '6'].map((s) => {
+                  const active = semFilter === s;
+                  return (
+                    <button
+                      key={s}
+                      className={`btn btn-sm ${active ? 'btn-primary' : ''}`}
+                      onClick={() => {
+                        setSemFilter(s);
+                        setSelectedSubjectCode(null);
+                        setSearch('');
+                      }}
+                    >
+                      {s === 'All' ? 'All Semesters' : `Sem ${s}`}
+                    </button>
+                  );
+                })}
+              </div>
               <input
                 className="search-input"
-                placeholder="Search AI & DS labs by title, subject, or language..."
+                placeholder={
+                  selectedSubject
+                    ? `Search ${selectedSubject.name} experiments...`
+                    : 'Search lab subjects by name or code...'
+                }
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <select className="select-input" value={semFilter} onChange={(e) => setSemFilter(e.target.value)}>
-                <option value="All">All Semesters</option>
-                {[1, 2, 3, 4, 5, 6].map((s) => <option key={s} value={String(s)}>Sem {s}</option>)}
-              </select>
             </div>
 
-            <div className="card-grid-3">
-              {filteredLabs.map((lab) => {
-                const isDone = completedLabs.includes(lab.id);
-                const isSaved = bookmarks.includes(lab.id);
-                return (
-                  <div className="card" key={lab.id}>
-                    <div className="badge-row" style={{ justifyContent: 'space-between' }}>
-                      <div className="badge-row">
-                        <span className="badge">{lab.dept} • Sem {lab.sem}</span>
-                        <span className={`badge badge-${lab.difficulty.toLowerCase()}`}>{lab.difficulty}</span>
-                      </div>
-                      <button
-                        className="btn btn-icon"
-                        style={{ padding: 4, border: 'none', background: 'transparent' }}
-                        onClick={() =>
-                          setBookmarks((b) => (isSaved ? b.filter((x) => x !== lab.id) : [...b, lab.id]))
-                        }
-                        title="Bookmark lab"
-                      >
-                        <Bookmark size={15} color={isSaved ? 'var(--accent-2)' : 'var(--text-dim)'} fill={isSaved ? 'var(--accent-2)' : 'none'} />
-                      </button>
-                    </div>
-                    <h3>{lab.title}</h3>
-                    <p>{lab.aim}</p>
-                    <div className="badge-row">
-                      <span className="badge">⏱ {lab.time}</span>
-                      <span className="badge">⚡ {lab.lang.toUpperCase()}</span>
-                      {lab.visualizer && <span className="badge badge-accent">✨ Visualizer</span>}
-                    </div>
-                    <div style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 8 }}>
-                      <button className="btn btn-sm" style={{ flex: 1 }} onClick={() => setSelectedLab(lab)}>
-                        View Details
-                      </button>
-                      <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={() => openLabInIde(lab)}>
-                        Open in IDE
-                      </button>
-                      <button
-                        className="btn btn-icon btn-sm"
-                        onClick={() =>
-                          setCompletedLabs((c) => (isDone ? c.filter((x) => x !== lab.id) : [...c, lab.id]))
-                        }
-                        title="Mark Complete"
-                      >
-                        <CheckCircle2 size={15} color={isDone ? 'var(--success)' : 'var(--text-dim)'} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {/* Explore Directory */}
-        {page === 'explore' && (
-          <section className="section container">
-            <div className="section-eyebrow">VAB-CODE Complete Directory</div>
-            <h2 className="section-title" style={{ marginBottom: 20 }}>All Tools, Simulators & CS Modules</h2>
-
-            <h3 style={{ marginBottom: 12 }}>Interactive Simulators</h3>
-            <div className="card-grid-3" style={{ marginBottom: 32 }}>
-              {EXPLORE_SIMULATORS.map((s) => (
-                <div className="card" key={s.title}>
-                  <span className="badge badge-accent" style={{ alignSelf: 'flex-start' }}>{s.badge}</span>
-                  <h3>{s.title}</h3>
-                  <p>{s.desc}</p>
-                  <button className="btn btn-sm" style={{ marginTop: 'auto', alignSelf: 'flex-start' }} onClick={() => setPage(s.action)}>
-                    {s.cta}
+            {!selectedSubject ? (
+              filteredSubjects.length === 0 ? (
+                <div className="card" style={{ textAlign: 'center', padding: '40px 24px', alignItems: 'center' }}>
+                  <BookOpen size={36} color="var(--accent)" />
+                  <h3>No lab subjects in {semFilter === 'All' ? 'this view' : `Sem ${semFilter}`} yet</h3>
+                  <p style={{ maxWidth: 460 }}>
+                    Select <strong>Sem 4</strong> to open <strong>Database Management Systems (23CSE402)</strong> and view its experiments.
+                  </p>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={() => {
+                      setSemFilter('4');
+                      setSelectedSubjectCode(null);
+                      setSearch('');
+                    }}
+                  >
+                    View Sem 4 Subjects
                   </button>
                 </div>
-              ))}
-            </div>
-
-            <h3 style={{ marginBottom: 12 }}>8 Supported Languages & Runtimes</h3>
-            <div className="card-grid-4">
-              {EXPLORE_RUNTIMES.map((r) => (
-                <div className="card" key={r.name}>
-                  <span className="badge" style={{ alignSelf: 'flex-start' }}>{r.tech}</span>
-                  <h3>{r.name}</h3>
-                  <p>{r.desc}</p>
+              ) : (
+                <div className="card-grid-2">
+                  {filteredSubjects.map((sub) => {
+                    const subLabs = ALL_LABS.filter((l) => l.courseCode === sub.code);
+                    const subDone = subLabs.filter((l) => completedLabs.includes(l.id)).length;
+                    return (
+                      <div
+                        key={sub.code}
+                        className="card subject-card"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => {
+                          setSelectedSubjectCode(sub.code);
+                          setSearch('');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setSelectedSubjectCode(sub.code);
+                            setSearch('');
+                          }
+                        }}
+                        style={{
+                          cursor: 'pointer',
+                          background: 'var(--grad-deep)',
+                          color: '#ffffff',
+                          border: '1px solid rgba(226, 184, 75, 0.45)',
+                          borderLeft: '5px solid #e2b84b',
+                        }}
+                      >
+                        <div className="badge-row" style={{ justifyContent: 'space-between' }}>
+                          <div className="badge-row">
+                            <span className="badge" style={{ background: '#f6e7b4', color: '#0f3341', borderColor: 'transparent' }}>
+                              {sub.dept} • Sem {sub.sem}
+                            </span>
+                            <span className="badge" style={{ background: 'rgba(255,255,255,0.12)', color: '#f5dc8a', borderColor: 'rgba(240,222,150,0.3)' }}>
+                              {sub.code}
+                            </span>
+                          </div>
+                          <span className="badge" style={{ background: 'rgba(255,255,255,0.12)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.22)' }}>
+                            {subLabs.length} Experiments
+                          </span>
+                        </div>
+                        <h3 style={{ color: '#f5dc8a', fontSize: '1.28rem' }}>{sub.name}</h3>
+                        <p style={{ color: 'rgba(255,255,255,0.86)' }}>{sub.description}</p>
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            flexWrap: 'wrap',
+                            gap: 10,
+                            marginTop: 'auto',
+                            paddingTop: 10,
+                            borderTop: '1px solid rgba(240, 222, 150, 0.22)',
+                          }}
+                        >
+                          <div style={{ fontSize: '0.8rem', color: 'rgba(240,222,150,0.9)', fontWeight: 600 }}>
+                            Completed: {subDone}/{subLabs.length}
+                          </div>
+                          <span className="btn btn-primary btn-sm">Open Experiments →</span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
+              )
+            ) : (
+              <>
+                <div style={{ marginBottom: 14 }}>
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setSelectedSubjectCode(null);
+                      setSearch('');
+                    }}
+                  >
+                    ← Back to {semFilter === 'All' ? 'All Subjects' : `Sem ${semFilter} Subjects`}
+                  </button>
+                </div>
+
+                <div
+                  className="card"
+                  style={{
+                    marginBottom: 20,
+                    background: 'var(--grad-deep)',
+                    color: '#ffffff',
+                    border: '1px solid rgba(226, 184, 75, 0.4)',
+                    borderLeft: '5px solid #e2b84b',
+                  }}
+                >
+                  <div className="badge-row" style={{ justifyContent: 'space-between' }}>
+                    <div className="badge-row">
+                      <span className="badge" style={{ background: '#f6e7b4', color: '#0f3341', borderColor: 'transparent' }}>
+                        {selectedSubject.dept} • Sem {selectedSubject.sem}
+                      </span>
+                      <span className="badge" style={{ background: 'rgba(255,255,255,0.12)', color: '#f5dc8a', borderColor: 'rgba(240,222,150,0.3)' }}>
+                        {selectedSubject.code}
+                      </span>
+                    </div>
+                    <span className="badge" style={{ background: 'rgba(255,255,255,0.12)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.22)' }}>
+                      {filteredLabs.length} Experiments
+                    </span>
+                  </div>
+                  <h3 style={{ color: '#f5dc8a', fontSize: '1.25rem' }}>{selectedSubject.name}</h3>
+                  <p style={{ color: 'rgba(255,255,255,0.86)' }}>{selectedSubject.description}</p>
+                </div>
+
+                {filteredLabs.length === 0 ? (
+                  <div className="card" style={{ textAlign: 'center', padding: '40px 24px', alignItems: 'center' }}>
+                    <BookOpen size={36} color="var(--accent)" />
+                    <h3>No matching experiments</h3>
+                    <p style={{ maxWidth: 460 }}>Try clearing the search query to see all experiments for {selectedSubject.name}.</p>
+                    <button className="btn btn-primary btn-sm" onClick={() => setSearch('')}>
+                      Clear Search
+                    </button>
+                  </div>
+                ) : (
+                  <div className="card-grid-3">
+                    {filteredLabs.map((lab) => {
+                      const isDone = completedLabs.includes(lab.id);
+                      const isSaved = bookmarks.includes(lab.id);
+                      return (
+                        <div className="card" key={lab.id}>
+                          <div className="badge-row" style={{ justifyContent: 'space-between' }}>
+                            <div className="badge-row">
+                              <span className="badge badge-accent">Ex. {lab.expNo}</span>
+                              <span className="badge">{lab.courseCode || lab.dept} • Sem {lab.sem}</span>
+                            </div>
+                            <button
+                              className="btn btn-icon"
+                              style={{ padding: 4, border: 'none', background: 'transparent' }}
+                              onClick={() =>
+                                setBookmarks((b) => (isSaved ? b.filter((x) => x !== lab.id) : [...b, lab.id]))
+                              }
+                              title="Bookmark lab"
+                            >
+                              <Bookmark size={15} color={isSaved ? 'var(--accent-2)' : 'var(--text-dim)'} fill={isSaved ? 'var(--accent-2)' : 'none'} />
+                            </button>
+                          </div>
+                          <h3>{lab.title}</h3>
+                          <div className="badge-row">
+                            <span className="badge">⏱ {lab.time}</span>
+                            <span className="badge">⚡ {lab.lang.toUpperCase()}</span>
+                            {lab.visualizer && <span className="badge badge-accent">✨ Visualizer</span>}
+                          </div>
+                          <div style={{ display: 'flex', gap: 8, marginTop: 'auto', paddingTop: 8 }}>
+                            <a
+                              className="btn btn-sm"
+                              style={{ flex: 1, justifyContent: 'center' }}
+                              href={lab.manualPdf || '#'}
+                              target="_blank"
+                              rel="noreferrer"
+                              onContextMenu={(e) => e.preventDefault()}
+                            >
+                              Open PDF
+                            </a>
+                            <button className="btn btn-sm" style={{ flex: 1 }} onClick={() => openLabDetails(lab)}>
+                              View Menu
+                            </button>
+                            <button
+                              className="btn btn-icon btn-sm"
+                              onClick={() =>
+                                setCompletedLabs((c) => (isDone ? c.filter((x) => x !== lab.id) : [...c, lab.id]))
+                              }
+                              title="Mark Complete"
+                            >
+                              <CheckCircle2 size={15} color={isDone ? 'var(--success)' : 'var(--text-dim)'} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
           </section>
         )}
 
         {page === 'dsa' && <DsaPlayground />}
-        {page === 'microprocessor' && <MicroprocessorSim />}
 
         {/* Daily Quiz */}
         {page === 'quiz' && (
@@ -795,48 +1193,261 @@ export default function App() {
       </main>
 
       {/* Lab Details Modal */}
-      {selectedLab && (
-        <div className="modal-backdrop" onClick={() => setSelectedLab(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <div className="section-eyebrow">{selectedLab.subject} • Sem {selectedLab.sem}</div>
-                <h2 style={{ fontSize: '1.3rem' }}>{selectedLab.title}</h2>
-              </div>
-              <button className="btn btn-icon" onClick={() => setSelectedLab(null)}><X size={16} /></button>
-            </div>
-            <p style={{ marginBottom: 12 }}><strong>Aim:</strong> {selectedLab.aim}</p>
-            <p style={{ marginBottom: 12 }} className="badge badge-accent">{selectedLab.complexity}</p>
-            <h4 style={{ marginBottom: 6 }}>Algorithm</h4>
-            <ol style={{ marginLeft: 20, marginBottom: 14, color: 'var(--text-muted)', fontSize: '0.88rem' }}>
-              {selectedLab.algorithm.map((s) => <li key={s}>{s}</li>)}
-            </ol>
-            <h4 style={{ marginBottom: 6 }}>Source Code ({selectedLab.lang.toUpperCase()})</h4>
-            <pre className="code-block" style={{ marginBottom: 14 }}>{selectedLab.code}</pre>
-            <h4 style={{ marginBottom: 6 }}>Viva Voce Q&A</h4>
-            {selectedLab.viva.map((v) => (
-              <div key={v.q} style={{ marginBottom: 8, fontSize: '0.86rem' }}>
-                <strong>Q:</strong> {v.q}<br />
-                <span style={{ color: 'var(--text-muted)' }}><strong>A:</strong> {v.a}</span>
-              </div>
-            ))}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
-              <button className="btn" onClick={() => setSelectedLab(null)}>Close</button>
-              <button className="btn btn-primary" onClick={() => openLabInIde(selectedLab)}>Open in IDE</button>
+      {selectedLab && (<div className="lab-workspace-backdrop"><div className="lab-workspace" role="dialog" aria-modal="true" aria-label={`${selectedLab.title} experiment workspace`}>
+            <>
+                <div className="modal-header">
+                  <div>
+                    <div className="section-eyebrow">
+                      {selectedLab.subject} • Ex. {selectedLab.expNo} • Sem {selectedLab.sem}
+                    </div>
+                    <h2 style={{ fontSize: '1.25rem' }}>{selectedLab.title}</h2>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <a
+                      className="btn btn-sm"
+                      href={selectedLab.manualPdf || '#'}
+                      target="_blank"
+                      rel="noreferrer"
+                      onContextMenu={(e) => e.preventDefault()}
+                    >
+                      Open PDF
+                    </a>
+                    <button className="btn btn-icon" onClick={() => setSelectedLab(null)}>
+                      <X size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="lab-view-layout">
+                  <nav className="lab-view-menu" aria-label="Experiment sections">
+                    {[
+                      ['aim', 'Aim'],
+                      ['algorithm', 'Algorithm'],
+                      ['procedure', 'Procedure'],
+                      ['pretest', 'Pretest'],
+                      ['code', 'Program'],
+                      ['posttest', 'Posttest'],
+                    ].map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="tab"
+                        aria-selected={labTab === id}
+                        className={`lab-view-menu-item ${labTab === id ? 'active' : ''}`}
+                        onClick={() => setLabTab(id)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </nav>
+                  <div className="lab-view-content">
+
+                {labTab === 'aim' && (
+                  <div style={{ fontSize: '0.9rem' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+                      <span className="badge badge-accent">⏱ {selectedLab.time}</span>
+                      <span className="badge">⚡ {selectedLab.lang.toUpperCase()}</span>
+                      {selectedLab.complexity && <span className="badge">{selectedLab.complexity}</span>}
+                    </div>
+
+                    <h4 style={{ marginBottom: 4 }}>Aim</h4>
+                    <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>{selectedLab.aim}</p>
+
+                  </div>
+                )}
+
+                {labTab === 'algorithm' && (
+                  <div style={{ fontSize: '0.9rem' }}>
+                    <h4 style={{ marginBottom: 8 }}>Algorithm</h4>
+                    <ol style={{ marginLeft: 22, marginBottom: 14, color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                      {(selectedLab.algorithm || []).map((step, index) => (
+                        <li key={`${index}-${step}`} style={{ marginBottom: 8 }}>{step}</li>
+                      ))}
+                    </ol>
+                  </div>
+                )}
+
+                {labTab === 'procedure' && (
+                  <div>
+                    <h4 style={{ marginBottom: 6 }}>Procedure</h4>
+                    <ol style={{ marginLeft: 20, marginBottom: 14, color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                      {(selectedLab.procedure || []).map((step, idx) => (
+                        <li key={idx} style={{ marginBottom: 6 }}>
+                          {step}
+                        </li>
+                      ))}
+                    </ol>
+
+                    <h4 style={{ marginBottom: 6 }}>Expected Output</h4>
+                    <pre
+                      className="code-block"
+                      style={{ marginBottom: 14, whiteSpace: 'pre-wrap' }}
+                      onCopy={(e) => e.preventDefault()}
+                      onContextMenu={(e) => e.preventDefault()}
+                    >
+                      {selectedLab.expectedOutput || 'No expected output provided in the lab manual.'}
+                    </pre>
+
+                    {selectedLab.manualImages?.length > 0 && (
+                      <>
+                        <h4 style={{ marginBottom: 8 }}>Manual Diagrams</h4>
+                        <div
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                            gap: 12,
+                          }}
+                        >
+                          {selectedLab.manualImages.map((image) => (
+                            <img
+                              key={image}
+                              src={image}
+                              alt={`${selectedLab.title} procedure diagram`}
+                              style={{
+                                width: '100%',
+                                maxHeight: 220,
+                                objectFit: 'contain',
+                                borderRadius: 8,
+                                border: '1px solid var(--border)',
+                                background: 'var(--bg-card)',
+                              }}
+                            />
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {labTab === 'code' && (
+                  <div>
+                    <h4 style={{ marginBottom: 8 }}>Experiment Program</h4>
+                    <pre
+                      className="code-block experiment-program"
+                      style={{ marginBottom: 16, whiteSpace: 'pre-wrap' }}
+                      onCopy={(e) => e.preventDefault()}
+                      onContextMenu={(e) => e.preventDefault()}
+                    >
+                      {selectedLab.code || 'No program was provided for this experiment.'}
+                    </pre>
+                    <div className="ide-shell lab-ide-shell">
+                      <div className="ide-toolbar">
+                        <div className="ide-toolbar-group">
+                          <select
+                            className="select-input"
+                            value={labLang}
+                            onChange={(e) => setLabLang(e.target.value)}
+                          >
+                            {LANGUAGES.map((l) => (
+                              <option key={l.id} value={l.id}>{l.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="ide-toolbar-group">
+                          <button className="btn btn-sm" onClick={handleLabClear}>
+                            <Trash2 size={14} /> Clear
+                          </button>
+                          <button
+                            className="btn btn-primary btn-sm"
+                            onClick={handleLabRun}
+                            disabled={!labCode.trim()}
+                          >
+                            <Play size={14} /> Run Code
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="ide-grid">
+                        <div className="ide-pane ide-pane-left">
+                          <div className="pane-header">
+                            <span className="file-tab">{LAB_FILE_LABELS[labLang] || 'code.txt'}</span>
+                            <span className="saved-badge">● Saved</span>
+                          </div>
+                          <div className="editor-body">
+                            <div className="line-numbers">
+                              {Array.from({ length: Math.max(labLineCount, 12) }, (_, i) => (
+                                <div key={i}>{i + 1}</div>
+                              ))}
+                            </div>
+                            <textarea
+                              className="code-textarea lab-code-area"
+                              value={labCode}
+                              onChange={(e) => setLabCode(e.target.value)}
+                              onKeyDown={handleLabKeyDown}
+                              spellCheck={false}
+                              onCopy={(e) => e.preventDefault()}
+                              onCut={(e) => e.preventDefault()}
+                              onContextMenu={(e) => e.preventDefault()}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="ide-pane ide-pane-right">
+                          <div className="pane-header">
+                            <span>{labLang === 'html' ? 'Live Sandbox Preview' : 'Console Output'}</span>
+                            <button
+                              className="btn btn-sm"
+                              style={{ padding: '3px 8px', fontSize: '0.72rem' }}
+                              onClick={handleLabClear}
+                            >
+                              <Trash2 size={12} /> Clear
+                            </button>
+                          </div>
+                          {labCode && labLang === 'html' ? (
+                            <iframe
+                              className="preview-iframe"
+                              title="Lab IDE Live Preview"
+                              sandbox="allow-scripts"
+                              srcDoc={labCode}
+                            />
+                          ) : (
+                            <>
+                              <div className="console-output lab-console">
+                                {labOutput || 'Press Run Code (or Ctrl/Cmd + Enter) to execute.'}
+                              </div>
+                              <div className="lab-status">
+                                <span className={labStatus === 'Error' ? 'badge badge-danger' : 'badge badge-accent'}>
+                                  {labStatus}
+                                </span>
+                                <span>Client-side execution</span>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {labTab === 'pretest' && (
+                  <LabQuizSet
+                    title="Pretest"
+                    questions={selectedLab.pretest || []}
+                    storeKey={`${QUIZ_KEYS.pre}_${selectedLab.id}`}
+                    accent="var(--accent)"
+                  />
+                )}
+
+                {labTab === 'posttest' && (
+                  <LabQuizSet
+                    title="Posttest"
+                    questions={selectedLab.posttest || []}
+                    storeKey={`${QUIZ_KEYS.post}_${selectedLab.id}`}
+                    accent="#1f6b56"
+                  />
+                )}
+
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 18 }}>
+                  <button className="btn" onClick={() => setSelectedLab(null)}>
+                    Close
+                  </button>
+                </div>
+              </>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Lab PDF Modal */}
-      {showPdf && (
-        <LabPdfModal
-          onClose={() => setShowPdf(false)}
-          title={activeTitle}
-          lang={lang}
-          code={code}
-          output={output}
-        />
       )}
 
       {/* Toast */}
@@ -864,8 +1475,7 @@ export default function App() {
 
       <footer className="footer no-print">
         <div className="container" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-          <span>© 2026 VAB-CODE — Client-Side IDE & Engineering Labs</span>
-          <span>100% Free • Private • Browser-Only Execution</span>
+          <span>© 2026 Sengunthar Engineering College Autonomous Virtual Lab</span>
         </div>
       </footer>
     </div>
